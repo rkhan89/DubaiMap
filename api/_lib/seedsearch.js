@@ -44,6 +44,17 @@ export async function searchSeed(token, q, near, limit){
   return (rows || []).map(r=>({ id:r.id, name:r.name, address:r.address, zone:r.zone, lat:r.lat, lng:r.lng, kinds:r.kinds || [] }));
 }
 
+// one database call (0023): the sign-in check, the 300-an-hour limit and the search or the details together.
+// Returns the function's answer: { state:'ok', results } / { state:'ok', place } / { state:'rate_limited' | 'signed_out' |
+// 'not_found' }. Throws with .status on an HTTP error (401 for a bad or expired sign-in, 404 if 0023 isn't applied).
+export async function placesCall(token, action, body){
+  const near = typeof body.lat === 'number' && typeof body.lng === 'number';
+  return action === 'seed_search'
+    ? rest(token, 'rpc/places_search', { method:'POST', body: JSON.stringify({ p_q:String(body.input || '').slice(0, 100),
+        p_lat: near ? body.lat : null, p_lng: near ? body.lng : null, p_limit:8 }) })
+    : rest(token, 'rpc/place_details', { method:'POST', body: JSON.stringify({ p_id:String(body.id || '') }) });
+}
+
 // one seed place, everything the prefilled card shows
 export async function seedDetails(token, id){
   if (!/^overture:[0-9a-f-]{8,64}$/.test(String(id || ''))) return null;
