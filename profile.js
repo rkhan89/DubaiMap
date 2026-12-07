@@ -109,6 +109,9 @@ function settingsScreen(){
           ${row('directions_car','Cars on the roads','Little traffic for life and colour', toggleHTML('sCars', p.cars,'Cars on the roads'))}
           ${row('celebration','Burj Khalifa light shows','7 to 11 pm, every 15 minutes', toggleHTML('sShows', p.shows,'Burj Khalifa light shows'))}
         </div>
+        <div class="eyebrow mt24">Check in</div><div class="stack mt8 glist">
+          ${row('photo_camera','Open the camera with +','On a phone, + starts with a photo; cancel it to search instead', toggleHTML('sCamera', p.camera,'Open the camera with +'))}
+        </div>
         <div class="eyebrow mt24">Scrapbook</div><div class="stack mt8 glist">
           ${row('volume_up','Sounds','Paper flips, the stamp, stickers and tape', toggleHTML('sSounds', soundsOn(),'Scrapbook sounds'))}
         </div>
@@ -147,6 +150,7 @@ function settingsScreen(){
       el.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{ S.updateMe({ pinColor:b.dataset.pin }); el.querySelectorAll('[data-pin]').forEach(x=>{ const on=x===b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); go.refresh(); toast('Your pins are '+b.getAttribute('aria-label').toLowerCase()+' now'); });
       bindToggle(el.querySelector('#sCars'), on=>{ setPref('cars', on); MAP.setCars(on); });
       bindToggle(el.querySelector('#sShows'), on=>{ setPref('shows', on); go.tickShow && go.tickShow(); });
+      bindToggle(el.querySelector('#sCamera'), on=>setPref('camera', on));
       bindToggle(el.querySelector('#sSounds'), on=>{ setSounds(on); if (on) setTimeout(()=>moments.pageTurn(), 300); });
       bindToggle(el.querySelector('#sNotify'), async on=>{ const ok = await go.setNotify(on); if (on && !ok) paint(); });
       const d = el.querySelector('#sDemo'); if (d) bindToggle(d, async on=>{ await S.setDemo(on); toast(on?'Sample crew added':'Sample crew removed'); go.refresh(); paint(); });

@@ -12,6 +12,7 @@ import { showState, now } from './shows.js';
 import './onboarding.js';
 import './crew.js';
 import './place.js';
+import './camera.js';
 import './book.js';
 import { primeBadges } from './badges.js';
 import './profile.js';
@@ -455,7 +456,7 @@ $('#nav').addEventListener('click', e=>{
   const b=e.target.closest('button'); if (!b) return;
   haptic(b.id==='navLog' ? 'tap' : 'tick');
   // + is Check in: adding from a link and the Inbox are on its first step
-  if (b.id==='navLog') return go.log({});
+  if (b.id==='navLog') return go.quickCheckin ? go.quickCheckin() : go.log({});
   if (b.dataset.tab) toTab(b.dataset.tab);
 });
 

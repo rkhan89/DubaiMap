@@ -1,6 +1,6 @@
 // Per-device preferences (not synced): map extras and reminders.
 const KEY = 'bites-prefs';
-const DEFAULTS = { zones:false, cars:true, shows:true, notify:false };
+const DEFAULTS = { zones:false, cars:true, shows:true, notify:false, camera:true };
 export function prefs(){
   let p = {};
   try{ p = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(_){}
