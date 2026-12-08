@@ -1,12 +1,16 @@
-// Reminders on this phone (Phase 3). Without a server there's no true push yet: these fire
-// while the app is open or installed and running. Crew bites you're going to get a nudge an
-// hour before; light-show fans get a heads-up two minutes before the first show at 7 pm.
-// Real push (to a closed app) needs Supabase plus a push service; see SPEC.md.
+// Reminders on this phone. Two kinds:
+//   - set here, while the app is open or installed and running: a nudge an hour before a crew plan you're going
+//     to, and a heads-up two minutes before the first light show at 7 pm;
+//   - real push, to a closed app (migration 0024, api/notify.js): a friend tagged you, made a plan, is going to
+//     yours, joined your crew or reacted. Turning reminders on subscribes this phone; off unsubscribes it.
+//     On an iPhone, push only works once Koko is added to the Home Screen (iOS 16.4+).
 import * as S from './store.js';
 import { prefs, setPref } from './prefs.js';
 import { LIGHT_SHOWS, now } from './shows.js';
 import { toast } from './ui.js';
 import { go } from './go.js';
+import { APP } from './config.js';
+import * as C from './cloud.js';
 
 let reg = null, timers = [];
 export async function registerSW(){
@@ -41,12 +45,26 @@ export function scheduleReminders(){
   }
 }
 go.scheduleReminders = scheduleReminders;
+// real push: subscribe this phone and tell the server (or stop). Quietly does nothing where it isn't possible.
+const b64ToBytes = s => { const p = s.replace(/-/g, '+').replace(/_/g, '/'); const raw = atob(p + '='.repeat((4 - p.length % 4) % 4)); return Uint8Array.from(raw, c=>c.charCodeAt(0)); };
+export async function pushSubscribe(on){
+  try{
+    if (!S.cloud || !APP.vapidPublic || !('PushManager' in window) || !('serviceWorker' in navigator)) return false;
+    const r = reg || await navigator.serviceWorker.ready;
+    let sub = await r.pushManager.getSubscription();
+    if (!on){ if (sub){ try{ await C.rpc('delete_my_push_subscription', { p_endpoint:sub.endpoint }); }catch(_){} await sub.unsubscribe(); } return true; }
+    if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64ToBytes(APP.vapidPublic) });
+    const k = sub.toJSON().keys || {};
+    await C.rpc('save_push_subscription', { p_endpoint:sub.endpoint, p_p256dh:k.p256dh, p_auth:k.auth });
+    return true;
+  }catch(_){ return false; }
+}
 go.setNotify = async on=>{
-  if (!on){ setPref('notify', false); scheduleReminders(); return true; }
+  if (!on){ setPref('notify', false); scheduleReminders(); pushSubscribe(false); return true; }
   if (!('Notification' in window)){ toast("This browser can't show notifications"); return false; }
   const p = await Notification.requestPermission();
   if (p !== 'granted'){ setPref('notify', false); toast('Notifications are blocked for this site'); return false; }
-  setPref('notify', true); scheduleReminders();
+  setPref('notify', true); scheduleReminders(); pushSubscribe(true);
   notify('Reminders are on', "We'll nudge you before crew plans.");
   return true;
 };

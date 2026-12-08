@@ -284,6 +284,7 @@ async function send(c, o){
     o.k==='tagadd' ? await c.from('venue_tags').upsert({ venue_id:o.venueId, tag_id:o.tagId }, { onConflict:'venue_id,tag_id', ignoreDuplicates:true }) :
     o.k==='tagdel' ? await c.from('venue_tags').delete().eq('venue_id', o.venueId).eq('tag_id', o.tagId) :
     o.k==='rmfile' ? await c.storage.from('photos').remove([o.path]) :
+    o.k==='notify' ? await notify(c, o) :
     o.k==='upload' ? await (async()=>{ const blob = getBlob && await getBlob(o.id); if (!blob) return { error:null }; return c.storage.from('photos').upload(o.path, blob, { contentType:'image/jpeg', upsert:true }); })() :
     { error:null };
   // a server without a newer migration yet doesn't know a column (0013: dish_tags; 0017: paper, book_key,
@@ -297,6 +298,14 @@ async function send(c, o){
     return send(c, next);
   }
   if (res && res.error) throw res.error;
+}
+// tell the people a tag, plan, RSVP, join or reaction concerns (best effort: a failed push is not retried)
+async function notify(c, o){
+  try{
+    const { data } = await c.auth.getSession(); const token = data && data.session && data.session.access_token; if (!token) return { error:null };
+    await fetch('/api/notify', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+token }, body:JSON.stringify({ kind:o.kind, id:o.id }) });
+  }catch(_){}
+  return { error:null };
 }
 export async function flush(){
   if (flushing || !outbox.length) return;

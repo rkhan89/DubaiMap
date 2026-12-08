@@ -39,6 +39,11 @@ self.addEventListener('fetch', e=>{
     return res;
   }).catch(()=>caches.match(r, {ignoreSearch: r.mode==='navigate'}).then(m=>m || caches.match('./'))));
 });
+// a push from a friend (a tag, a plan, an RSVP, someone joining, a reaction): /api/notify encrypted it for this phone
+self.addEventListener('push', e=>{
+  let m = {}; try{ m = e.data ? e.data.json() : {}; }catch(_){ m = { title:'Koko', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Koko', { body:m.body || '', tag:m.tag || undefined, icon:'/icons/icon-192.png', badge:'/icons/icon-monochrome-512.png', data:{ url:m.url || './' } }));
+});
 self.addEventListener('notificationclick', e=>{
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || './';
