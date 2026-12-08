@@ -38,7 +38,7 @@ import { mountMapSearch } from './searchui.js';
 import { checkAiTags, tagAfterUpload } from './aitags.js';
 S.onPhotoSaved(id=>tagAfterUpload(id));
 checkAiTags();
-import { favouriteBadge } from './critterui.js';
+import { followerHTML } from './critterui.js';
 import { colorOf } from './pincolor.js';
 
 const scopeKey = 'bites-scope';
@@ -95,11 +95,12 @@ function renderStamp(cl){
     ring,
     // shared with a crew (not Just me): the ring band and the owner's face, in Me view too
     shared: !!owner && shared,
-    head: owner && shared ? avatarHTML(owner, 18) + favouriteBadge(owner.id, 32) : '',
+    head: owner && shared ? avatarHTML(owner, 18) : '',
   });
 }
 function rebuild(){
   if (!S.me()) return;
+  paintMe();               // a new favourite critter joins you straight away
   const sc=scope();
   const crew=S.myCrew(), members=S.crewMembers();
   // stamps
@@ -541,7 +542,8 @@ async function boot(){
 function tickShow(){ MAP.setShow(prefs().shows ? showState(now()) : null); }
 go.tickShow = tickShow;
 go.closeAll = closeAll;
-function paintMe(){ const me=S.me(); if (me) MAP.setMeSprite(spriteSvg({...DEFAULT_AVATAR, ...(me.avatar&&me.avatar.pixel||{})}, 3)); }
+// you on the map, and your favourite critter walking beside you (like a companion in an old Game Boy game)
+function paintMe(){ const me=S.me(); if (me) MAP.setMeSprite(spriteSvg({...DEFAULT_AVATAR, ...(me.avatar&&me.avatar.pixel||{})}, 3) + followerHTML(me.id)); }
 go.paintMe = paintMe;
 go.afterOnboarding = ()=>{
   paintMe(); rebuild();

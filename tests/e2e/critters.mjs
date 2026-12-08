@@ -79,14 +79,11 @@ export default async function critters(h){
     if (await h.js(async ()=>{ const S=await import('/store.js'); return S.favouriteOf(S.me().id); })!=='falcon') throw new Error('not set');
     await close();
   });
-  await step('a crewmate’s favourite on their pins (32 px, crew view close up), not in the wide shot', async ()=>{
+  await step('favourites never sit on pins; yours walks beside your own avatar on the map', async ()=>{
     await h.js(async ()=>{ const MAP=await import('/map.js'); MAP.flyToWorld(MAP.placeWorld({ lat:25.2, lng:55.27 }), 6); }); await h.sleep(1600);
-    const r = await h.js(()=>[...document.querySelectorAll('.st-head .fav-critter .critter-art')].map(i=>({ src:i.getAttribute('src'), w:i.getBoundingClientRect().width, shown:getComputedStyle(i.closest('.st-head')).display!=='none' })));
-    if (!r.some(x=>x.shown && /flamingo|street_cat|falcon/.test(x.src))) throw new Error(JSON.stringify(r.slice(0,4)));
-    if (r.some(x=>x.shown && Math.abs(x.w-32)>0.5)) throw new Error('not 32 px: '+JSON.stringify(r[0]));
+    const r = await h.js(()=>({ onPins:document.querySelectorAll('.stamps-layer .fav-critter').length, pal:document.querySelector('.me-sprite .me-pal img')?.getAttribute('src') || '' }));
     await h.shot('cr-pins');
-    await h.js(async ()=>{ const MAP=await import('/map.js'); MAP.fitCity(false); }); await h.sleep(1400);
-    if (await h.js(()=>[...document.querySelectorAll('.st-head')].some(x=>getComputedStyle(x).display!=='none'))) throw new Error('shown in the wide shot');
+    if (r.onPins || !/falcon/.test(r.pal)) throw new Error(JSON.stringify(r));
   });
   await step('a crewmate’s profile shows their favourite', async ()=>{
     await go('profile', 'demo-maya'); await h.sleep(700);

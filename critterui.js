@@ -85,7 +85,7 @@ function detail(id, userId){
           <div class="fl-row">${icon('calendar_month')}<span><span class="eyebrow">On</span><b>${esc(fmtDate(iso(c.caughtAt)))}</b></span></div>
         </div>
         ${factHTML(cr) ? `<div class="mt16">${factHTML(cr)}</div>` : ''}
-        ${mine ? `<div class="person-row mt16">${icon('favorite')}<span class="pr-main"><span class="pr-name">Favourite</span><span class="pr-sub">Shown with your face on your pins and your profile</span></span>${toggleHTML('crFav', fav, 'Favourite')}</div>` : ''}
+        ${mine ? `<div class="person-row mt16">${icon('favorite')}<span class="pr-main"><span class="pr-name">Favourite</span><span class="pr-sub">It walks beside you on the map and sits on your profile</span></span>${toggleHTML('crFav', fav, 'Favourite')}</div>` : ''}
       </div>`;
       const t = el.querySelector('#crFav'); if (t) bindToggle(t, on=>{ S.setFavourite(on ? id : null); toast(on ? `${cr.name} is your favourite` : 'No favourite'); paint(); go.refresh(); });
     };
@@ -148,7 +148,7 @@ function favouritePicker(){
   openSheet(body=>{
     const paint = ()=>{
       const fav = S.favouriteOf(me.id);
-      body.innerHTML = `<div class="sheet-head"><div class="grow"><h2 class="h-md">Your favourite critter</h2><p class="muted small">It sits by your face on your pins and your profile. Your crew sees it.</p></div></div>
+      body.innerHTML = `<div class="sheet-head"><div class="grow"><h2 class="h-md">Your favourite critter</h2><p class="muted small">It walks beside you on the map and sits on your profile, where your crew sees it.</p></div></div>
         ${have.length ? `<div class="critter-grid picker mt8">${have.map(c=>`<button class="critter-card caught${fav===c.id?' picked':''}" data-pick="${c.id}" aria-pressed="${fav===c.id}"><span class="cc-art">${critterArt(c.id, 64)}</span><b>${esc(c.name)}</b></button>`).join('')}</div>`
           : `<p class="muted mt16">Catch a critter first: check in where they live.</p>`}
         <button class="btn btn-soft btn-block mt16" data-pick="">${icon('block')}No favourite</button>`;
@@ -161,3 +161,5 @@ go.favouritePicker = favouritePicker;
 
 // the favourite beside someone's face (pins: 32 px; profile: 64 px)
 export function favouriteBadge(userId, size){ const f = S.favouriteOf(userId); return f ? `<span class="fav-critter">${critterArt(f, size)}</span>` : ''; }
+// your favourite critter beside your own avatar on the map (only yours: pins show faces, never critters)
+export function followerHTML(userId){ const f = S.favouriteOf(userId); return f ? `<span class="me-pal">${critterArt(f, 26)}</span>` : ''; }
