@@ -26,6 +26,10 @@ test('a stored endpoint on an unknown host is never called', async ()=>{
   const r = await POST(req({ kind:'plan', id:'ev1' }), { rpc:async ()=>[bad], fetch:async u=>{ posted.push(u); return new Response(null, { status:201 }); }, vapid:keys });
   assert.deepEqual(await r.json(), { state:'ok', sent:0, gone:0 }); assert.equal(posted.length, 0);
 });
+test('an expired sign-in is signed_out, not an error', async ()=>{
+  const r = await POST(req({ kind:'tag', id:'x' }), { vapid:keys, rpc:async ()=>{ throw Object.assign(new Error('push_targets 401'), { status:401 }); } });
+  assert.equal(r.status, 401); assert.equal((await r.json()).state, 'signed_out');
+});
 test('bad requests, no sign-in, and no push keys', async ()=>{
   assert.equal((await POST(req({ kind:'nope', id:'x' }), { vapid:keys })).status, 400);
   assert.equal((await POST(req({ kind:'tag', id:'x' }, null), { vapid:keys })).status, 401);

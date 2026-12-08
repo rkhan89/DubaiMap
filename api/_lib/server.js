@@ -20,7 +20,7 @@ export async function rpc(token, fn, args){
   if (DEV_NO_AUTH) throw new Error('dev');
   const r = await fetch(SB_URL+'/rest/v1/rpc/'+fn, { method:'POST', signal:AbortSignal.timeout(4000),
     headers:{ apikey:SB_KEY, Authorization:'Bearer '+token, 'Content-Type':'application/json' }, body:JSON.stringify(args||{}) });
-  if (!r.ok) throw new Error(fn+' '+r.status);
+  if (!r.ok) throw Object.assign(new Error(fn+' '+r.status), { status:r.status });
   return r.json();
 }
 // over the hourly limit? (counter in the database; this instance's memory if that's unavailable)

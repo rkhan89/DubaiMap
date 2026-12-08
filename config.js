@@ -28,11 +28,10 @@ export const APP = {
   stagingSupabase: null,
   // the sample crew (Maya, Omar…) can be switched on in Settings; it only ever exists on that phone
   sampleCrew: true,
-  // reactions, report and block, and push (migration 0024): off on the live site until 0024 is applied;
-  // always on in this-phone-only mode (?local), where nothing reaches the server
-  social: false,
+  // reactions, report and block, push and Popular in Dubai (migration 0024, applied 2026-12-08)
+  social: true,
   // web push: the public half of Koko's VAPID key (the private half is a Vercel secret); empty = no push
-  vapidPublic: '',
+  vapidPublic: 'BKllMBTVuL2Wv79wHDvgop2WFzaVUjQo08tiOXoZW99IHCrr_3_VK_d4UjnHR9OCYTKv1EVfnbUM9uqyL2dk89I',
   // shown on /terms, /privacy and /data (and in the app). Fill these in before launch.
   legal: { owner:'Rahman', contact:'collectify.app1@gmail.com', city:'the United Arab Emirates',
            law:'the laws of the United Arab Emirates', effective:'1 October 2026' },

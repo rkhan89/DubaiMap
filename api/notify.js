@@ -31,6 +31,7 @@ export async function POST(request, deps = {}){
     await Promise.all(expired.map(t=>(deps.rpc || rpc)(token, 'drop_push_subscription', { p_endpoint:t.endpoint }).catch(()=>null)));
     state = 'ok'; return json(200, { state, sent, gone });
   }catch(e){
+    if (e && (e.status === 401 || e.status === 403)){ state = 'signed_out'; return json(401, { state }); }
     state = 'error';
     return json(502, { state, message:'Couldn’t send that now.' });
   }finally{
