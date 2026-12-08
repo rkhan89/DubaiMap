@@ -33,12 +33,12 @@ export default async function searchE2E(h){
     add:!!document.querySelector(out + ' [data-add]'), photo:[...document.querySelectorAll(out + ' .sr-photo')].map(x=>x.closest('[data-v]').dataset.v), img:document.querySelectorAll(out + ' .sr-img img').length,
     text:(document.querySelector(out)||{}).innerText||'' }), out);
 
-  await step('the Map has the search bar at the top (no magnifier), with Me/Crew and filters under it', async ()=>{
-    const r = await h.js(()=>{ const bar = document.querySelector('#mapSearch .ksearch-bar').getBoundingClientRect(), mode = document.querySelector('#mapMode').getBoundingClientRect();
+  await step('the Map has the search bar at the top (no magnifier); Me/Crew and filters are in the sheet, not on the map', async ()=>{
+    const r = await h.js(()=>{ const bar = document.querySelector('#mapSearch .ksearch-bar').getBoundingClientRect(), mode = document.querySelector('#mapMode').getBoundingClientRect(), inSheet = !!document.querySelector('#mSheet #lMode');
       const row = document.querySelector('.map-search-row');   // layout B: the bell shares the row
-      return { w:row ? row.getBoundingClientRect().width : bar.width, vw:innerWidth, below:mode.top >= bar.bottom, mag:!!document.querySelector('#btnSearch') }; });
+      return { w:row ? row.getBoundingClientRect().width : bar.width, vw:innerWidth, hidden:mode.height === 0, inSheet, mag:!!document.querySelector('#btnSearch') }; });
     await h.shot('sr-map-bar');
-    if (r.mag || r.w < r.vw - 40 || !r.below) throw new Error(JSON.stringify(r));
+    if (r.mag || r.w < r.vw - 40 || !r.hidden || !r.inSheet) throw new Error(JSON.stringify(r));
   });
   await step('"pasta marina": one photo card for the place, its visit folded in', async ()=>{
     await type(MAPQ, 'pasta marina'); const r = await cards(MAPOUT);
