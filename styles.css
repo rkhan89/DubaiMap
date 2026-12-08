@@ -1865,6 +1865,29 @@ body.public-page{background:var(--surface);min-height:100vh;}
 .stamps-layer .stamp.owned .st-ico svg [stroke]:not([stroke="none"]){stroke:#fff;}
 .stamps-layer .stamp.owned .st-ico svg [fill]:not([fill="none"]){fill:#fff;}
 .stamps-layer .st-head .av{box-shadow:0 0 0 1px #1d1712 !important;}
+/* pins: a dot in the owner's colour while the map moves (or when there's no room), the full pin once it settles.
+   Timings come from the constants at the top of map.js (--pin-*). Opening springs, staggered outward from the
+   middle (--pin-i); closing is quick and all at once. Transitions retarget from wherever they are, so a drag
+   mid-opening reverses smoothly. */
+.stamps-layer .stamp-anchor.is-single>.stamp{transition:width var(--pin-open-ms) var(--pin-spring), height var(--pin-open-ms) var(--pin-spring);transition-delay:calc(var(--pin-i,0) * var(--pin-stagger));}
+.stamps-layer .stamp-anchor.is-single>.stamp .st-paper{transition:border-radius var(--pin-open-ms) var(--pin-spring), box-shadow var(--pin-open-ms) ease;transition-delay:calc(var(--pin-i,0) * var(--pin-stagger));}
+.stamps-layer .stamp-anchor.is-single>.stamp .st-paper>*,
+.stamps-layer .stamp-anchor.is-single>.stamp>:not(.st-paper){transition:opacity calc(var(--pin-open-ms) * .6) ease, transform calc(var(--pin-open-ms) * .6) var(--pin-spring);transition-delay:calc(var(--pin-i,0) * var(--pin-stagger) + var(--pin-icon-delay));}
+/* the dot */
+.stamps-layer.pins-moving .stamp-anchor.is-single>.stamp,.stamps-layer .stamp-anchor.is-single.pin-dot>.stamp{width:var(--pin-dot);height:var(--pin-dot);transition-duration:var(--pin-close-ms);transition-timing-function:ease-out;transition-delay:0ms;}
+.stamps-layer.pins-moving .stamp-anchor.is-single>.stamp .st-paper,.stamps-layer .stamp-anchor.is-single.pin-dot>.stamp .st-paper{border-radius:50%;background:var(--ring, var(--gold));box-shadow:0 0 0 2px #1d1712;transition-duration:var(--pin-close-ms);transition-delay:0ms;}
+.stamps-layer.pins-moving .stamp-anchor.is-single>.stamp .st-paper>*,.stamps-layer .stamp-anchor.is-single.pin-dot>.stamp .st-paper>*,
+.stamps-layer.pins-moving .stamp-anchor.is-single>.stamp>:not(.st-paper),.stamps-layer .stamp-anchor.is-single.pin-dot>.stamp>:not(.st-paper){opacity:0;transform:scale(.4);transition-duration:calc(var(--pin-close-ms) * .7);transition-delay:0ms;pointer-events:none;}
+/* a dot still takes a 44 px tap */
+.stamps-layer .stamp-anchor.is-single>.stamp::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);}
+/* names wait for the pins to open */
+.labels-layer .map-label{transition:opacity calc(var(--pin-open-ms, 400ms) * .6) ease calc(var(--pin-icon-delay, 80ms) * 2);}
+.labels-layer.pins-moving .map-label{opacity:0;transition-duration:var(--pin-close-ms, 150ms);transition-delay:0ms;}
+@media (prefers-reduced-motion: reduce){
+  /* a simple crossfade: sizes change at once, the icon and marks fade */
+  .stamps-layer .stamp-anchor.is-single>.stamp,.stamps-layer .stamp-anchor.is-single>.stamp .st-paper{transition:none !important;}
+  .stamps-layer .stamp-anchor.is-single>.stamp .st-paper>*,.stamps-layer .stamp-anchor.is-single>.stamp>:not(.st-paper){transform:none !important;transition:opacity 150ms linear !important;transition-delay:0ms !important;}
+}
 /* to try: no gold; an ink TRY tab on paper */
 .stamps-layer .st-want .st-paper{background:var(--ring, var(--paper));}
 .stamps-layer .st-ribbon::before{background:#fffdf8;color:#1d1712;box-shadow:inset 0 0 0 1px #1d1712;}

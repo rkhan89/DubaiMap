@@ -3,6 +3,21 @@
 // and labels. The city itself is drawn as pixel art by mapraster.js, in a Web Worker (mapworker.js),
 // and composited here from overviews and chunks (see "the pixel city" below).
 import { APP } from './config.js';
+
+/* ---------- pins: dots while the map moves, squares once it settles. Tune the feel here. ----------
+   A pin is a small dot in its owner's colour while you pan or zoom; when the map has been still for
+   PIN_SETTLE_MS, the dots on screen open into the full pin (rounded square, kind icon), one after another
+   outward from the centre of the screen. Only pins with room open: one that would overlap an open pin
+   stays a dot. Clusters keep their bubble. The values reach styles.css as custom properties. */
+const PIN_DOT_PX = 14;             // the dot's diameter (its tap area is 44 px all the same)
+const PIN_SQUARE_PX = 46;          // the open pin's size, for the room check
+const PIN_SETTLE_MS = 200;         // how long the map must be still before dots open
+const PIN_OPEN_MS = 400;           // opening: an iOS-like spring, about 0.4 s
+const PIN_SPRING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';   // with a slight overshoot (damping about 0.75)
+const PIN_ICON_DELAY_MS = 80;      // the kind icon scales and fades in this long after a pin starts opening
+const PIN_STAGGER_MS = 25;         // gap between pins starting to open
+const PIN_STAGGER_CAP = 12;        // after this many, the rest open together
+const PIN_CLOSE_MS = 150;          // closing back to a dot: quicker, and all at once
 import { LANDMARKS as ART_LANDMARKS, PROPS, SPRITE_FILES, QUAY_SLOTS, FILLERS, CANAL_ART } from './landmarks.js';
 import { NIGHT_FX } from './nightfx.js';
 import { TERRAINS, isLandPx } from './terrains.js';
@@ -2645,11 +2660,42 @@ function updateOverlay(){
     vis.push(cl);
   }
   placeLabels(lod, vis, k);
+  pinsFollow(vis, k);
   if (meWorld && watchId!==null){
     meEl.classList.remove('hidden');
     meEl.style.transform=`translate3d(${(meWorld.x*cam.s+cam.x).toFixed(1)}px,${(meWorld.y*cam.s+cam.y).toFixed(1)}px,0)`;
   }
   if (opts.onLod && lod !== lastLodReported){ lastLodReported = lod; opts.onLod(lod); }
+}
+
+/* ---------- pins: closing while the map moves, opening once it settles (constants at the top) ---------- */
+let pinsOpen = false, pinSettleT = null;
+function pinsFollow(vis, k){
+  if (interacting){
+    clearTimeout(pinSettleT); pinSettleT = null;
+    if (pinsOpen || !stampsLayer.classList.contains('pins-moving')){ pinsOpen = false; setMoving(true); }
+    return;
+  }
+  // still: open after a short pause; a pin that arrived since (new data, a new place in view) opens too
+  const fresh = vis.some(cl=>cl.kind === 'single' && !pool.get(cl.key)?._pinSeen);
+  if ((!pinsOpen || fresh) && !pinSettleT) pinSettleT = setTimeout(()=>{ pinSettleT = null; openPins(k); }, pinsOpen ? 0 : PIN_SETTLE_MS);
+}
+function setMoving(on){ stampsLayer.classList.toggle('pins-moving', on); labelsLayer.classList.toggle('pins-moving', on); }
+function openPins(k){
+  if (interacting) return;
+  const cx = viewW / 2, cy = viewH / 2, size = PIN_SQUARE_PX * (k || 1), open = [];
+  const singles = clusters.filter(cl=>cl.kind === 'single' && cl.sx != null && pool.get(cl.key));
+  // who gets room: the selected pin first, then by importance; a pin that would overlap an open one stays a dot
+  const byPrio = singles.slice().sort((a, b)=>(b.items[0].id === selectedId) - (a.items[0].id === selectedId) || b.prio - a.prio);
+  const roomy = new Set();
+  byPrio.forEach(cl=>{ if (!open.some(o=>Math.abs(o.sx - cl.sx) < size && Math.abs(o.sy - cl.sy) < size)){ open.push(cl); roomy.add(cl); } });
+  // the order they open in: outward from the middle of the screen, the first PIN_STAGGER_CAP one by one
+  singles.slice().sort((a, b)=>Math.hypot(a.sx - cx, a.sy - cy) - Math.hypot(b.sx - cx, b.sy - cy)).forEach((cl, i)=>{
+    const el = pool.get(cl.key); el._pinSeen = true;
+    el.style.setProperty('--pin-i', Math.min(i, PIN_STAGGER_CAP));
+    el.classList.toggle('pin-dot', !roomy.has(cl));
+  });
+  pinsOpen = true; setMoving(false);
 }
 
 /* ---------- you: live location ---------- */
@@ -2702,8 +2748,10 @@ function initMap(o){
   carCanvas = document.createElement('canvas'); carCanvas.className='map-cars'; carCanvas.setAttribute('aria-hidden','true'); canvas.after(carCanvas); carCtx = carCanvas.getContext('2d');
   setInterval(kickCars, 1500);   // resume after a full screen closes or the battery recovers
   wrap.classList.toggle('night', NIGHT);
-  stampsLayer = document.createElement('div'); stampsLayer.className='stamps-layer';
-  labelsLayer = document.createElement('div'); labelsLayer.className='labels-layer';
+  stampsLayer = document.createElement('div'); stampsLayer.className='stamps-layer pins-moving';
+  labelsLayer = document.createElement('div'); labelsLayer.className='labels-layer pins-moving';
+  Object.entries({ '--pin-dot':PIN_DOT_PX+'px', '--pin-open-ms':PIN_OPEN_MS+'ms', '--pin-spring':PIN_SPRING, '--pin-icon-delay':PIN_ICON_DELAY_MS+'ms',
+    '--pin-stagger':PIN_STAGGER_MS+'ms', '--pin-close-ms':PIN_CLOSE_MS+'ms' }).forEach(([k, v])=>stampsLayer.style.setProperty(k, v));
   meEl = document.createElement('div'); meEl.className='me hidden';
   meEl.innerHTML = `<div class="me-ring"></div><button class="me-sprite" aria-label="You are here"></button>`;
   meEl.querySelector('.me-sprite').addEventListener('click', e=>{ e.stopPropagation(); if (!picking && opts.onMeTap) opts.onMeTap(); });
