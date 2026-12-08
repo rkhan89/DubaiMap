@@ -18,6 +18,7 @@ const themeSub = p => ({ light:'Always light', dark:'Always dark', system:'Follo
 import { prefs, setPref } from './prefs.js';
 import { go } from './go.js';
 import { soundsOn, setSounds, moments } from './feel.js';
+import { personSafetyHTML, bindPersonSafety } from './safety.js';
 
 /* =========================================================
    PROFILE
@@ -39,7 +40,7 @@ function profileScreen(userId, opts={}){   // opts.tab: opened from the You tab 
       const favArea = Object.entries(areaCounts).sort((a,b)=>b[1]-a[1])[0];
       const recent = all.visitList.slice().reverse().slice(0,5);
       el.innerHTML = topbar({title: mine ? 'Your profile' : (u.name||u.handle), eyebrow: mine ? 'Profile' : 'Crew friend', profile:false, back:!opts.tab,
-        actions: mine ? `<button class="icon-btn" id="prSettings" aria-label="Settings">${icon('settings')}</button>` : ''}) + `<div class="screen-body">
+        actions: mine ? `<button class="icon-btn" id="prSettings" aria-label="Settings">${icon('settings')}</button>` : S.socialOn() ? `<button class="icon-btn" id="prMore" aria-label="More">${icon('more_vert')}</button>` : ''}) + `<div class="screen-body">
         <div class="passport mt16 profile-hero"><span class="tape"></span>
           <div class="row" style="gap:var(--sp-3);align-items:center">${avatarHTML(u, 84)}
             <div class="grow" style="min-width:0"><h1 class="h-lg trunc">${esc(u.name||'@'+u.handle)}</h1>
@@ -68,6 +69,7 @@ function profileScreen(userId, opts={}){   // opts.tab: opened from the You tab 
       </div>`;
       const on = (id, fn)=>{ const b=el.querySelector('#'+id); if (b) b.onclick=fn; };
       on('prSettings', ()=>settingsScreen());
+      on('prMore', ()=>openSheet(body=>{ body.innerHTML = `<div class="stack">${personSafetyHTML(u)}</div>`; bindPersonSafety(body, u, paint); }));
       on('prEdit', ()=>go.editHandle());
       on('prStickers', ()=>go.stickers(userId));
       on('prFav', ()=> mine ? (found ? go.favouritePicker() : go.critters()) : go.critters(userId));
@@ -117,6 +119,7 @@ function settingsScreen(){
         </div>
         <div class="eyebrow mt24">Privacy</div><div class="stack mt8 glist">
           ${row('share','Who sees your places','You choose every time you save: just you, or any of your crews. Change a place later from its page.', '')}
+          ${S.socialOn() ? link('block','Blocked people', S.blockedIds().length ? plural(S.blockedIds().length,'person','people') : 'Nobody', 'blocked') : ''}
         </div>
         <div class="eyebrow mt24">Notifications</div><div class="stack mt8 glist">
           ${row('notifications_active','Reminders on this phone', 'Crew plans you’re going to, and a heads-up before light shows. Needs the app open or installed.', toggleHTML('sNotify', p.notify && ('Notification' in window) && Notification.permission==='granted','Reminders'))}
@@ -169,6 +172,7 @@ function settingsScreen(){
         if (k.startsWith('legal-')) go.legal(k.slice(6));
         if (k==='feedback') feedbackSheet();
         if (k==='sources') dataSourcesScreen();
+        if (k==='blocked') go.blockedSheet();
         if (k==='tour'){ go.closeAll(); go.switchView('map'); setTimeout(()=>go.startTour(), 300); }
         if (k==='export'){
           toast('Preparing backup…');

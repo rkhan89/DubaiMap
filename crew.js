@@ -5,6 +5,7 @@ import * as M from './model.js';
 import { esc, plural } from './data.js';
 import { avatarHTML } from './avatar.js';
 import { $, icon, toast, openScreen, openSheet, back, closeAll, topbar, share, copy, seg, bindSeg, setupProgress } from './ui.js';
+import { personSafetyHTML, bindPersonSafety } from './safety.js';
 import { go, state } from './go.js';
 
 function inviteText(crew){ return `Join my food crew "${crew.name}" on ${APP.name}: code ${crew.code}`; }
@@ -269,6 +270,7 @@ function memberMenu(u, owner, after){
         <button class="person-row" data-x="map">${icon('map')}<span class="pr-main"><span class="pr-name">See ${esc(u.name||u.handle)}'s places</span><span class="pr-sub">Filters the crew map to them</span></span></button>
         ${owner?`<button class="person-row" data-x="remove" style="color:var(--red)">${icon('person_remove')}<span class="pr-main"><span class="pr-name">Remove from crew</span><span class="pr-sub">Their places leave your shared map</span></span></button>`:''}
       </div>`;
+    body.querySelector('.stack').insertAdjacentHTML('beforeend', personSafetyHTML(u)); bindPersonSafety(body, u, after);
     body.querySelector('[data-x="profile"]').onclick=()=>{ back(); setTimeout(()=>go.profile(u.id), 60); };
     body.querySelector('[data-x="map"]').onclick=()=>{ closeAll(); state.scope.mode='crew'; state.scope.members=new Set([u.id]); go.switchView('map'); go.refresh(); };
     const r=body.querySelector('[data-x="remove"]'); if (r) r.onclick=async()=>{ try{ await S.removeMember(u.id); }catch(_){ return toast('You’re offline. Try again in a moment.'); } back(); toast(`${u.name||u.handle} removed`); go.refresh(); after(); };

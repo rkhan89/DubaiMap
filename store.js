@@ -134,11 +134,14 @@ export async function pullNow(){
   db.unlocks = { ...(db.unlocks||{}), ...(fresh.unlocks||{}) };
   db.spreads = { ...(fresh.spreads||{}) };
   db.venueTags = { ...Object.fromEntries(Object.entries(db.venueTags||{}).filter(([,t])=>isLocal(t.venueId))), ...(fresh.venueTags||{}) };
+  // reactions and your blocks (0024): the server's, plus the sample crew's on this phone
+  if (fresh.reactions) db.reactions = { ...Object.fromEntries(Object.entries(db.reactions||{}).filter(([,r])=>isLocal(r.entryId) || isLocal(r.userId))), ...fresh.reactions };
+  if (fresh.blocks) db.blocks = { ...fresh.blocks };
   // no profile row yet (an account made before the database was set up): make it from this phone's copy
   if (!db.users[db.meId] && meRec){ db.users[db.meId] = meRec; C.queue({ k:'put', t:'profiles', id:meRec.id, row:C.MAP.profiles.to(meRec) }); }
   if (db.users[db.meId] && meRec) db.users[db.meId].email = meRec.email;
   // replay what hasn't reached the server yet, so nothing flickers back
-  const T = { profiles:'users', crews:'crews', venues:'venues', entries:'entries', photos:'photos', books:'books', events:'events', share_inbox:'inbox', book_pages:'pages', visit_ratings:'ratings', critter_catches:'catches', page_decorations:'decorations' };
+  const T = { profiles:'users', crews:'crews', venues:'venues', entries:'entries', photos:'photos', books:'books', events:'events', share_inbox:'inbox', book_pages:'pages', visit_ratings:'ratings', critter_catches:'catches', page_decorations:'decorations', reactions:'reactions', blocks:'blocks' };
   C.pending().forEach(o=>{
     const map = T[o.t] && db[T[o.t]]; if (!map) return;
     if (o.k==='put' || o.k==='ins'){ const rec = C.MAP[o.t].from ? C.MAP[o.t].from({ ...o.row, created_at:o.row.created_at || new Date().toISOString() }) : null; if (rec && !(o.k==='ins' && map[o.id])) map[o.id] = { ...(map[o.id]||{}), ...rec, src: map[o.id]?.src==='idb' ? 'idb' : rec.src }; }
@@ -382,7 +385,7 @@ export async function joinCrew(code){
     let r; try{ r = await C.rpc('join_crew', { p_code:code }); }catch(e){ return { error:'offline', code }; }
     if (r!=='ok') return { error:r, code };
     await pullNow();
-    const c = Object.values(db.crews).find(x=>x.code===code); if (c) setActiveCrew(c.id);
+    const c = Object.values(db.crews).find(x=>x.code===code); if (c){ setActiveCrew(c.id); notifyAfter('member', c.id); }
     return { crew:c||myCrew() };
   }
   const c = Object.values(db.crews).find(c=>c.code===code);
@@ -501,6 +504,7 @@ export function searchVenues(q, limit){
 export function canSee(rec){
   const m=me(); if (!m || !rec) return false;
   if (rec.userId===m.id) return true;
+  if (isBlocked(rec.userId)) return false;          // someone you blocked: gone from your Koko
   // you were tagged on it (a visit, or a photo from that visit)
   const tagged = rec.taggedIds || (rec.entryId && db.entries[rec.entryId] && db.entries[rec.entryId].taggedIds);
   if (tagged && tagged.includes(m.id)) return true;
@@ -542,6 +546,7 @@ export function addEntry(data){
   const e = { id:uid(), userId:m.id, kind:'visit', rating:0, notes:'', date:todayISO(), createdAt:Date.now(), ...data, ...audience(data), taggedIds:tagsOf(data.taggedIds), meals:mealsOf(data.meals), ...(data.dishTags ? { dishTags:dishTagsOf(data.dishTags) } : {}) };
   shareWithTagged(e, []);
   db.entries[e.id]=e; save('entries'); push('entries', e);
+  if (e.kind==='visit' && e.taggedIds.length) notifyAfter('tag', e.id);
   // where it came from: the link is private to you, so it goes to its own owner-only table
   if (e.sourceUrl && cloud && !volatile) C.queue({ k:'put', t:'entry_sources', id:e.id, row:{ entry_id:e.id, user_id:m.id, source_url:String(e.sourceUrl).slice(0,2000) } });
   return e;
@@ -554,7 +559,7 @@ export function updateEntry(id, patch){
   if ('dishTags' in patch) patch = { ...patch, dishTags:dishTagsOf(patch.dishTags) };
   const tagsBefore = (e.taggedIds||[]).slice();
   Object.assign(e, patch);
-  if ('taggedIds' in patch) shareWithTagged(e, tagsBefore);
+  if ('taggedIds' in patch){ shareWithTagged(e, tagsBefore); if (e.taggedIds.some(t=>!tagsBefore.includes(t))) notifyAfter('tag', e.id); }
   // a visit's photos go to the same people
   Object.values(db.photos).filter(p=>p.entryId===id && p.userId===e.userId).forEach(p=>{
     if (p.private===e.private && String(p.crewIds||[])===String(e.crewIds||[])) return;
@@ -935,10 +940,10 @@ export function addEvent({venueId, when, note}){
   db.events = db.events||{};
   const id=uid();
   db.events[id] = { id, crewId:crew?crew.id:null, createdBy:m.id, venueId, when, note:note||'', rsvps:{[m.id]:'going'}, createdAt:Date.now() };
-  save('events'); push('events', db.events[id]); return db.events[id];
+  save('events'); push('events', db.events[id]); notifyAfter('plan', id); return db.events[id];
 }
 export function updateEvent(id, patch){ const ev=event(id); if (!ev || ev.createdBy!==me()?.id) return; Object.assign(ev, patch); save('events'); push('events', { id, patch }, 'upd'); return ev; }
-export function rsvp(id, status){ const ev=event(id), m=me(); if (!ev || !m) return; ev.rsvps[m.id]=status; save('events'); if (cloud && !isLocal(id)) C.queue({ k:'rpc', fn:'rsvp', args:{ p_event:id, p_status:status } }); return ev; }
+export function rsvp(id, status){ const ev=event(id), m=me(); if (!ev || !m) return; ev.rsvps[m.id]=status; save('events'); if (cloud && !isLocal(id)) C.queue({ k:'rpc', fn:'rsvp', args:{ p_event:id, p_status:status } }); if (status==='going' && ev.createdBy!==m.id) notifyAfter('rsvp', id); return ev; }
 export function cancelEvent(id){ const ev=event(id); if (!ev || ev.createdBy!==me()?.id) return; delete db.events[id]; save('events'); push('events', ev, 'del'); }
 
 /* =========================================================

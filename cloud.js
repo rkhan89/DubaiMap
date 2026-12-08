@@ -102,6 +102,15 @@ export const MAP = {
     from: r => ({ id:r.id, bookId:r.book_id, entryId:r.entry_id, layout:r.layout, order:r.photo_order||[], stickers:r.stickers||[], note:r.note||'', updatedBy:r.updated_by, updatedAt:ms(r.updated_at) }),
   },
   // critters caught: one per person per critter, never edited
+  // one-tap reactions and your blocks (0024)
+  reactions: {
+    to: r => ({ id:r.id, entry_id:r.entryId, user_id:r.userId, kind:r.kind }),
+    from: r => ({ id:r.id, entryId:r.entry_id, userId:r.user_id, kind:r.kind, createdAt:ms(r.created_at) }),
+  },
+  blocks: {
+    to: b => ({ id:b.id, blocker_id:b.blockerId, blocked_id:b.blockedId }),
+    from: r => ({ id:r.id, blockerId:r.blocker_id, blockedId:r.blocked_id, createdAt:ms(r.created_at) }),
+  },
   critter_catches: {
     // (landmark_id only on a landmark critter's find: 0012_landmark_critters.sql)
     to: c => ({ id:c.id, user_id:c.userId, critter_id:c.critterId, caught_at:ts(c.caughtAt), lat:c.lat, lng:c.lng, accuracy_m:c.accuracy, spot:c.spot||'', venue_id:c.venueId||null, ...(c.landmarkId ? { landmark_id:c.landmarkId } : {}) }),
@@ -170,7 +179,10 @@ export async function pull(){
   const spreadRows = await c.from('monthly_spreads').select('*').then(r=>r.data||[], ()=>[]);
   // tags on places you can see (missing until migration 0020 runs)
   const venueTagRows = await c.from('venue_tags').select('venue_id,tag_id,added_by').then(r=>r.data||[], ()=>[]);
-  return { venueTags:Object.fromEntries(venueTagRows.map(t=>[t.venue_id+'|'+t.tag_id, { venueId:t.venue_id, tagId:t.tag_id, addedBy:t.added_by }])), spreads:by(spreadRows,'monthly_spreads'), decorations:by(decoRows,'page_decorations'), unlocks:by(unlockRows,'user_stickers'), catches:by(catchRows,'critter_catches'), ratings:by(ratingRows,'visit_ratings'), pages:by(pageRows,'book_pages'), inbox:by(inboxRows,'share_inbox'), users:by(profiles,'profiles'), crews:crewMap, venues:by(venues,'venues'), entries:ents,
+  // reactions on visits you can see, and your blocks (null until migration 0024 runs: keeps this phone's)
+  const reactionRows = await c.from('reactions').select('*').then(r=>r.error ? null : r.data||[], ()=>null);
+  const blockRows = await c.from('blocks').select('*').then(r=>r.error ? null : r.data||[], ()=>null);
+  return { reactions:reactionRows && by(reactionRows,'reactions'), blocks:blockRows && by(blockRows,'blocks'), venueTags:Object.fromEntries(venueTagRows.map(t=>[t.venue_id+'|'+t.tag_id, { venueId:t.venue_id, tagId:t.tag_id, addedBy:t.added_by }])), spreads:by(spreadRows,'monthly_spreads'), decorations:by(decoRows,'page_decorations'), unlocks:by(unlockRows,'user_stickers'), catches:by(catchRows,'critter_catches'), ratings:by(ratingRows,'visit_ratings'), pages:by(pageRows,'book_pages'), inbox:by(inboxRows,'share_inbox'), users:by(profiles,'profiles'), crews:crewMap, venues:by(venues,'venues'), entries:ents,
            photos:by(photos,'photos'), books:by(books,'books'), events:by(events,'events') };
 }
 

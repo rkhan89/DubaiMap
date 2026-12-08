@@ -150,11 +150,13 @@ function crewActivity(){
   // someone tagged you: "Maya tagged you at Ravi" (from any of your crews)
   const tags = S.taggedMe().map(e=>({ e, tag:true, u:S.user(e.userId), v:S.venue(e.venueId), at:e.createdAt })).filter(a=>a.u && a.v);
   const tagged = new Set(tags.map(a=>a.e.id));
+  // friends reacting to your visits: 'Maya loved your visit to Ravi'
+  const rxs = S.entries({ userId:me.id, kind:'visit' }).flatMap(e=>S.reactionsOn(e.id).map(r=>({ rx:r, e, u:S.user(r.userId), v:S.venue(e.venueId), at:r.createdAt }))).filter(a=>a.u && a.v);
   // a memory from this day in an earlier month or year (yours, or a visit you were tagged on)
   const m = onThisDay(true), otd = m ? [{ otd:m, u:me, v:m.venue, at:new Date(new Date().toDateString()).getTime() }] : [];
   // a crew's month dropped (the last 30 days): 'Your October page dropped'
   const drops = S.myCrews().flatMap(c=>S.spreadsOf(c).filter(sp=>sp.dropped && sp.visits && Date.now() - sp.droppedAt < 30*864e5).map(sp=>({ drop:sp, crew:c, u:me, v:{}, at:sp.droppedAt })));
-  return [...otd, ...drops.sort((x,y)=>y.at-x.at), ...[...plans, ...tags, ...logs.filter(a=>!tagged.has(a.e.id))].sort((a,b)=>b.at-a.at).slice(0,20)];
+  return [...otd, ...drops.sort((x,y)=>y.at-x.at), ...[...plans, ...tags, ...rxs, ...logs.filter(a=>!tagged.has(a.e.id))].sort((a,b)=>b.at-a.at).slice(0,20)];
 }
 function paintBell(){
   const acts=crewActivity(), fresh=acts.filter(a=>a.at>seenAt()).length;
@@ -176,6 +178,7 @@ function openActivity(){
         if (a.ev){ const d=new Date(a.ev.when); return `<button class="act-row${a.at>since?' new':''}" data-event="${a.ev.id}">${avatarHTML(a.u,40)}
           <span class="grow"><span class="act-text"><b>${esc(a.u.name||a.u.handle)}</b> planned <b>${esc(a.v.name)}</b></span>
           <span class="act-sub">${esc(d.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short'}))} • ${esc(d.toLocaleTimeString('en-GB',{hour:'numeric', minute:'2-digit', hour12:true}).toLowerCase())} • tap to RSVP</span></span>${icon('event')}</button>`; }
+        if (a.rx){ return `<button class="act-row${a.at>since?' new':''}" data-venue="${a.v.id}">${avatarHTML(a.u,40)}<span class="grow"><span class="act-text"><b>${esc(a.u.name||a.u.handle)}</b> ${a.rx.kind==='love'?'loved your visit to':'wants to go to'} <b>${esc(a.v.name)}</b></span><span class="act-sub">${esc(z?z.label:'')}</span></span>${icon(a.rx.kind==='love'?'favorite':'bookmark_add','',true)}</button>`; }
         const verb=a.tag?'tagged you at':a.e.kind==='want'?'saved':(a.e.checkin?'checked in at':'visited');
         return `<button class="act-row${a.at>since?' new':''}" ${a.tag && a.e.kind==='visit' && !S.myRatingOn(a.e.id) ? `data-rate-tag="${a.e.id}"` : ''} data-venue="${a.v.id}">${avatarHTML(a.u,40)}
           <span class="grow"><span class="act-text"><b>${esc(a.u.name||a.u.handle)}</b> ${verb} <b>${esc(a.v.name)}</b></span>

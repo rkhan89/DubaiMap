@@ -18,6 +18,7 @@ import { overallHTML, miniStars, rateSheet } from './rate.js';
 import * as RT from './ratings.js';
 import * as SG from './suggest.js';
 import { moments } from './feel.js';
+import { reactionsHTML, bindReactions, visitMenu, reportSheet } from './safety.js';
 
 function whenText(e){
   const d=new Date(e.createdAt), days=Math.floor((Date.now()-e.createdAt)/864e5);
@@ -135,10 +136,11 @@ function placeScreen(venueId, opts={}){   // opts.from 'peek': it rises out of t
         <div class="stack mt16">${visits.map(e=>{
           const u=S.user(e.userId), isMe=u.id===me.id;
           return `<div class="review" ${isMe?`data-edit="${e.id}" style="cursor:pointer"`:''}>
-            <div class="review-head">${avatarHTML(u,44)}<div class="grow"><div class="rv-name">${isMe?'You':esc(u.name||u.handle)}<span>@${esc(u.handle)}</span>${e.private?` <span class="tag dark" style="margin-left:var(--sp-2)">${icon('lock')}Only me</span>`:''}</div><div class="rv-when">${whenText(e)}</div></div>${e.rating?ratingPill(e.rating):''}${isMe?icon('edit','','').replace('class="ms"','class="ms" style="color:var(--outline);font-size:18px"'):''}</div>
+            <div class="review-head">${avatarHTML(u,44)}<div class="grow"><div class="rv-name">${isMe?'You':esc(u.name||u.handle)}<span>@${esc(u.handle)}</span>${e.private?` <span class="tag dark" style="margin-left:var(--sp-2)">${icon('lock')}Only me</span>`:''}</div><div class="rv-when">${whenText(e)}</div></div>${e.rating?ratingPill(e.rating):''}${!isMe && S.socialOn()?`<button class="icon-btn rv-more" data-vmenu="${e.id}" aria-label="More about this visit">${icon('more_horiz')}</button>`:''}${isMe?icon('edit','','').replace('class="ms"','class="ms" style="color:var(--outline);font-size:18px"'):''}</div>
             ${e.notes?`<q>${esc(e.notes)}</q>`:''}
             ${withHTML(e, me)}
             ${taggedRatingsHTML(e, me)}
+            ${reactionsHTML(e)}
           </div>`;
         }).join('') || `<div class="card-soft center"><b>Nobody in your crew has been yet</b><p class="muted small mt8">Be the first to log it.</p></div>`}</div>
         ${wanters.length?`<div class="card-soft row mt16">${icon('bookmark')}<div class="grow"><b>Wants to try</b><div class="muted small">${plural(wanters.length,'crew friend')}${(()=>{ const L={google_maps:'from Google Maps',tiktok:'from TikTok',instagram:'from Instagram',text:'from a name'}; const ls=[...new Set(sum.wants.map(e=>L[e.sourceType]).filter(Boolean))]; return ls.length?' ('+ls.join(', ')+')':''; })()} saved this spot</div></div>${avatarStack(wanters,34,3)}</div>`:''}
@@ -149,7 +151,9 @@ ${S.events({venueId:v.id, upcoming:true}).length?`<div class="card mt16"><span c
       MAP.whenReady(()=>requestAnimationFrame(()=>{ const c=el.querySelector('#pSnap'); if (c) MAP.drawSnapshot(c, MAP.placeWorld(v), 6); }));
       const sh=el.querySelector('#pShare');
       if (sh) sh.onclick=()=>{ const mine=S.entries({venueId:v.id, userId:S.me().id}); askWho({ title:'Your log at '+v.name, action:'Save', sel:mineWho }, sel=>{ mine.forEach(e=>S.updateEntry(e.id,{crewIds:sel})); toast(whoText(sel)); go.refresh(); setTimeout(paint, 250); }); };
-      el.querySelectorAll('[data-edit]').forEach(r=>r.onclick=e=>{ if (e.target.closest('[data-untag],[data-rate]')) return; logFlow({entryId:r.dataset.edit}); });
+      el.querySelectorAll('[data-edit]').forEach(r=>r.onclick=e=>{ if (e.target.closest('[data-untag],[data-rate],[data-rx]')) return; logFlow({entryId:r.dataset.edit}); });
+      bindReactions(el, paint);
+      el.querySelectorAll('[data-vmenu]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); visitMenu(S.entry(b.dataset.vmenu), paint); });
       el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); rateSheet(b.dataset.rate, paint); });
       el.querySelectorAll('[data-untag]').forEach(b=>b.onclick=()=>{ S.untagMe(b.dataset.untag); toast('You’re off that visit'); go.refresh(); paint(); });
       el.querySelectorAll('.strip [data-photo]').forEach(f=>f.onclick=()=>go.viewer(photos.map(p=>p.id), photos.findIndex(p=>p.id===f.dataset.photo)));
@@ -176,12 +180,14 @@ function moreMenu(v, after){
       ${wants.length?`<button class="person-row" data-x="unwant">${icon('bookmark_remove')}<span class="pr-main"><span class="pr-name">Remove from want to try</span></span></button>`:''}
       ${canEdit?`<button class="person-row" data-x="edit">${icon('edit_location_alt')}<span class="pr-main"><span class="pr-name">Edit place details</span><span class="pr-sub">Name, area, exact spot</span></span></button>`:''}
       <button class="person-row" data-x="share">${icon('send')}<span class="pr-main"><span class="pr-name">Send to crew</span><span class="pr-sub">Or share it anywhere</span></span></button>
-      <button class="person-row" data-x="map">${icon('map')}<span class="pr-main"><span class="pr-name">Show on map</span></span></button></div>`;
+      <button class="person-row" data-x="map">${icon('map')}<span class="pr-main"><span class="pr-name">Show on map</span></span></button>
+      ${S.socialOn() ? `<button class="person-row" data-x="flag-place">${icon('flag')}<span class="pr-main"><span class="pr-name">Report this place</span><span class="pr-sub">Wrong, closed, fake or offensive</span></span></button>` : ''}</div>`;
     const q=s=>body.querySelector(`[data-x="${s}"]`);
     if (q('unwant')) q('unwant').onclick=async()=>{ for (const w of wants) await S.deleteEntry(w.id); back(); toast('Removed'); go.refresh(); after(); };
     if (q('edit')) q('edit').onclick=()=>{ back(); setTimeout(()=>editVenue(v, after), 60); };
     q('share').onclick=()=>{ back(); sharePlace(v); };
     q('map').onclick=()=>{ back(); setTimeout(()=>showOnMap(v), 60); };
+    if (q('flag-place')) q('flag-place').onclick=()=>{ back(); setTimeout(()=>reportSheet('place', v.id, v.name), 260); };
   });
 }
 go.place = placeScreen;

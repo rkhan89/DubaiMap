@@ -278,6 +278,14 @@ textarea.input{min-height:110px;resize:none;line-height:1.45;}
 .polaroid .tape{top:-9px;left:50%;margin-left:calc(var(--sp-5) * -1);}
 /* the camera check-in: the photo you just took, while you pick the place */
 .cam-photo{width:168px;margin:var(--sp-3) auto 0;}
+/* reactions under a visit: love it, I want to go */
+.rx-row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3);}
+.rx{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:44px;padding:0 var(--sp-3);border-radius:999px;background:var(--sc);color:var(--ink-2);font-weight:650;font-size:14px;}
+.rx.on{background:var(--ink);color:var(--surface);}
+.rx em{font-style:normal;opacity:.75;}
+.rx-sum{display:inline-flex;align-items:center;gap:var(--sp-2);}
+.rv-more{margin-left:var(--sp-1);}
+.block-list{padding-left:var(--sp-4);line-height:1.5;}
 .pol-img{display:block;position:relative;aspect-ratio:1/1;overflow:hidden;background:var(--sc-high);border-radius:2px;}
 .pol-img img{width:100%;height:100%;object-fit:cover;}
 .polaroid.wide .pol-img{aspect-ratio:4/3;}
