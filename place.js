@@ -598,6 +598,7 @@ function logFlow(opts){
         // a new visit is taped into its book; then any sticker it earned
         // a check-in also catches any critter living at this place (spots for places count too), then stickers
         const badges = ()=>go.checkBadges && go.checkBadges();
+        if (!editing && e.kind==='visit' && S.entries({ userId:S.me().id, kind:'visit' }).length===1 && S.crewMembers().length < 3) setTimeout(()=>go.inviteNudge && go.inviteNudge(), 7500);   // after the taped-in toast
         if (!editing && e.kind==='visit') go.tapeIn(e, ()=>isCheckin && go.critterCatch ? go.critterCatch({ ...here, venue:true }, { venueId:venue.id }, caught=>setTimeout(badges, caught ? 300 : 0)) : badges());
         else { toast(editing ? 'Saved' : 'Saved to try'); setTimeout(()=>go.checkBadges && go.checkBadges(), 600); }
       }, 120);

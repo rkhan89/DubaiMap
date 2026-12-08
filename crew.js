@@ -27,6 +27,26 @@ function paintSyncStatus(){
 ['koko:outbox', 'online', 'offline'].forEach(ev=>window.addEventListener(ev, paintSyncStatus));
 S.onChange(()=>paintSyncStatus()); setTimeout(paintSyncStatus, 1500);
 
+/* ---------- after your first visit: Koko is better with two friends ----------
+   A card on the map (never a pop-up that catches your next tap): it waits there until you invite or close it.
+   During the first-run guide it waits for the guide to end. */
+function inviteNudge(){
+  if (S.flag('inviteShown')) return;
+  S.setFlag('inviteDue');
+  if (go.tourActive && go.tourActive()) return;          // the guide's end shows it
+  if (document.getElementById('inviteCard')) return;
+  const crew = S.myCrew(), wrap = document.getElementById('mapWrap'); if (!wrap) return;
+  const el = document.createElement('div');
+  el.id = 'inviteCard'; el.className = 'empty-map paper map-ui invite-card'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="tape"></span><div class="row between"><b>Your first stamp! Now bring two friends</b><button class="icon-btn" data-i="close" aria-label="Close">${icon('close')}</button></div>
+    <span class="muted small">Koko is a map you fill together: their places land next to yours, and every visit goes into your crew’s scrapbook.</span>
+    <button class="btn btn-gold btn-sm mt8" data-i="go">${icon('person_add')}${crew ? 'Invite to '+esc(crew.name) : 'Start a crew'}</button>`;
+  const done = ()=>{ S.setFlag('inviteShown'); S.setFlag('inviteDue', false); el.remove(); };
+  el.addEventListener('click', e=>{ const x = e.target.closest('[data-i]')?.dataset.i; if (!x) return; done(); if (x === 'go') crew ? sendInvite(crew) : crewSetup({}); });
+  wrap.appendChild(el);
+}
+go.inviteNudge = inviteNudge;
+
 /* ---------- 6. crew setup ---------- */
 function crewSetup(opts){
   opts=opts||{};

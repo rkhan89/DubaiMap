@@ -927,6 +927,8 @@ html{overflow:hidden;}
 /* empty map card */
 .empty-map{position:absolute;left:14px;right:14px;bottom:78px;z-index:16;max-width:420px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:var(--r-xl);padding:var(--sp-3);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:var(--sp-1);}
 .empty-map .tape{top:-9px;left:26px;}
+/* the map sheet sits at the bottom: the card stays above it, at any height */
+body.nav-b .empty-map{bottom:calc(var(--sheet-y, 148px) + var(--sp-3));}
 .start-alt{display:flex;flex-wrap:wrap;gap:var(--sp-2);}
 .start-alt .btn{flex:1 1 auto;white-space:nowrap;padding-inline:var(--sp-2);gap:var(--sp-2);font-size:13px;}
 .empty-map b{font-family:var(--f-head);font-weight:800;font-size:18px;}

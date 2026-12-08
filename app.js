@@ -520,6 +520,8 @@ async function boot(){
   if (!S.isOnboarded()){ go.onboarding(); noteWaitingShare(); }
   else {
     rebuild(); primeBadges(); scheduleReminders();
+    // the first-visit invite that couldn't show earlier (you were busy): now, on the map
+    if (S.flag('inviteDue') && !S.flag('inviteShown')) setTimeout(()=>go.inviteNudge && go.inviteNudge(), 2500);
     if (state.pendingJoin) go.inviteLanding(state.pendingJoin);
     else if (state.pendingPlace){ const p=state.pendingPlace; state.pendingPlace=null; MAP.whenReady(()=>openSharedPlace(p)); }
     else openWaitingShare(()=>MAP.whenReady(maybeStartTour));

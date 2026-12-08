@@ -22,7 +22,7 @@ const STEPS = [
 ];
 
 let tourSaved = false, root = null, raf = 0, idx = -1, since = 0, missingSince = 0, scrolledFor = -1;
-const finish = ()=>{ S.setFlag('tourDone'); stop(); go.refresh && go.refresh(); };
+const finish = ()=>{ S.setFlag('tourDone'); stop(); go.refresh && go.refresh(); if (S.flag('inviteDue')) setTimeout(()=>go.inviteNudge && go.inviteNudge(), 600); };
 function stop(){ cancelAnimationFrame(raf); raf = 0; if (root){ root.remove(); root = null; } idx = -1; }
 export function tourActive(){ return idx >= 0; }
 
@@ -110,6 +110,7 @@ export function startTour(opts){
   raf = requestAnimationFrame(frame);
 }
 go.startTour = startTour;
+go.tourActive = tourActive;
 go.coach = ()=>startTour();
 go.tourSaved = ()=>{ tourSaved = true; };
 
@@ -131,10 +132,11 @@ export function paintEmptyMap(count){
   if (!show){ if (el) el.remove(); return; }
   if (!el){
     el = document.createElement('div'); el.id = 'emptyMap'; el.className = 'empty-map paper map-ui';
-    el.innerHTML = `<span class="tape"></span><b>Your map looks empty</b><span class="muted small">Pin a place you've been to recently and it lands here as a stamp.</span>
-      <div class="row mt16" style="gap:var(--sp-2)"><button class="btn btn-gold btn-sm" data-e="pin">${icon('push_pin')}Pin a place</button><button class="btn btn-soft btn-sm" data-e="tour">${icon('tour')}Show me around</button></div>
+    el.innerHTML = `<span class="tape"></span><b>Your map looks empty</b><span class="muted small">Out somewhere? Check in where you are, with a photo. It lands here as a stamp, and in your scrapbook.</span>
+      <div class="row mt16" style="gap:var(--sp-2)"><button class="btn btn-gold btn-sm" data-e="here">${icon('photo_camera')}Check in here</button><button class="btn btn-soft btn-sm" data-e="pin">${icon('history')}A past visit</button></div>
+      <button class="link small mt8" data-e="tour">Show me around</button>
       <div class="start-alt mt8">${startAlt('e')}</div>`;
-    el.addEventListener('click', e=>{ const x=e.target.closest('[data-e]')?.dataset.e; if (x==='pin') go.log({}); if (x==='tour') startTour({fromStart:true}); if (x==='photos' || x==='link') startFrom(x); });
+    el.addEventListener('click', e=>{ const x=e.target.closest('[data-e]')?.dataset.e; if (x==='here') go.quickCheckin ? go.quickCheckin() : go.log({}); if (x==='pin') go.log({}); if (x==='tour') startTour({fromStart:true}); if (x==='photos' || x==='link') startFrom(x); });
     $('#mapWrap').appendChild(el);
   }
 }
