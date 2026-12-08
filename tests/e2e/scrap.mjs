@@ -21,7 +21,8 @@ export default async function scrap(h){
   await h.load();
 
   await step('map: "on this day" card, above the map controls and the nav', async ()=>{
-    await h.sleep(800);
+    // it shows within a moment of opening (start-up timing varies): wait for it, up to 3 s
+    for (let k = 0; k < 15 && !(await h.js(()=>/year ago today/i.test(document.querySelector('#memStrip:not([hidden])')?.innerText || ''))); k++) await h.sleep(200);
     const r = await h.js(()=>{ const s=document.querySelector('#memStrip'); if (!s || s.hidden) return null; const b=s.getBoundingClientRect(), c=document.querySelector('.map-ctrl').getBoundingClientRect(), n=document.querySelector('#nav').getBoundingClientRect();
       return { text:s.innerText, overlapsCtrl: b.right > c.left && b.bottom > c.top, aboveNav: b.bottom <= n.top }; });
     if (!r) throw new Error('no strip');
@@ -65,7 +66,8 @@ export default async function scrap(h){
     await close(); await settle();
   });
   await step('opening the app: the latest page shows for a moment; a tap opens it and the strip goes', async ()=>{
-    await h.load(); await h.sleep(900);
+    await h.load();
+    for (let k = 0; k < 15 && !(await h.js(()=>/Latest page/i.test(document.querySelector('#memStrip:not([hidden])')?.innerText || ''))); k++) await h.sleep(200);
     const t0 = await h.js(()=>{ const s=document.querySelector('#memStrip'); return s.hidden ? '' : s.innerText; });
     if (!/Latest page/i.test(t0) || !/Knot Bakehouse/.test(t0)) throw new Error('strip: '+t0);
     await h.shot('sc-latest');
