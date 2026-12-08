@@ -47,7 +47,7 @@ export default async function record(h){
     console.log('     suggested kind:', sug || '(none, picked one)', '| saved', JSON.stringify(v.fs));
   });
   await step('then step 2, and the visit saves', async ()=>{
-    if (!/Step 2/.test(await text())) throw new Error('not on step 2');
+    if (!(await h.js(()=>!!document.querySelector('#lWho, #lStars')))) throw new Error('not on the save step');
     await h.js(()=>document.querySelector('[data-save="me"]').click()); await h.sleep(2500);
   });
   await step('a second visit to the same place adds a visit, never a second place', async ()=>{

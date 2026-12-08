@@ -377,12 +377,11 @@ function logFlow(opts){
       const crew=S.myCrew();
       // step 2's ⋮ opens the place page; step 1 has no place yet, so no menu
       const header = topbar({title: editing?'Edit visit':'Check in', center:true, actions: venue ? `<button class="icon-btn" id="lMore" aria-label="More">${icon('more_vert')}</button>` : ''});
-      const stepRow = `<div class="row between mt8"><span class="ck-steps" aria-hidden="true"><i class="${venue?'done':'on'}"></i><i class="bar"></i><i class="${venue?'on':''}"></i></span><span class="hand">${venue?'Step 2: details and memories':'Step 1: find the place'}</span></div>`;
       if (!venue){
         // a pasted link isn't a name: look it up instead (the add-from-link flow)
         const link = /https?:\/\/\S+/i.test(query);
         const results = link ? [] : S.searchVenues(query, 10);
-        el.innerHTML = header + `<div class="screen-body">${stepRow}
+        el.innerHTML = header + `<div class="screen-body">
           <label class="search mt16">${icon('search')}<input id="logQ" placeholder="Search a café, bakery, karak stop…" value="${esc(query)}" autocomplete="off"></label>
           <div class="stack mt16" id="lRes">${results.map(v=>{
             const sum=M.venueSummary(v,{...state.scope, mode:'crew', members:null}), z=MAP.zoneById(v.zone);
@@ -438,14 +437,14 @@ function logFlow(opts){
             </div>
             ${tagCrews.length ? `<p class="tag-note mt8">${icon('groups')}<span>Tagging also shares it with <b>${esc(tagCrews.map(c=>c.name).join(' and '))}</b></span></p>` : ''}
           </div></div>`;
-      el.innerHTML = header + `<div class="screen-body">${stepRow}
+      el.innerHTML = header + `<div class="screen-body">
         <label class="search mt16">${icon('search')}<input value="${esc(venue.name)}" readonly aria-label="Place">${editing?'':`<button type="button" id="lChange" class="link small" aria-label="Change place">Change</button>`}</label>
         ${others.length?`<div class="already-line mt16">${avatarStack(others,28,3)}<span class="grow">${tagged
             ? `<b>${esc(S.user(tagged.userId)?.name||'A friend')}</b> tagged you here. Add your rating and photos to their visit, or log your own.`
             : `${others.slice(0,2).map(u=>`<b>${esc(u.name||u.handle)}</b>`).join(' and ')}${others.length>2?` +${others.length-2}`:''} ${others.length===1?'has':'have'} been${lastOther?` · ${esc(whenText(lastOther).toLowerCase().replace(/ •.*/,''))}`:''}`}</span></div>
           ${tagged ? `<button type="button" class="btn btn-soft btn-block mt8" id="lJoin">${icon('add_a_photo')}Add to their visit</button>` : ''}`:''}
         <div class="card mt16" style="border-radius:var(--r-xl)">
-          <div class="seg"><button data-k="visit" class="${isVisit?'on':''}">Been here</button><button data-k="want" class="${!isVisit?'on':''}">Want to try</button></div>
+          ${editing ? `<div class="seg"><button data-k="visit" class="${isVisit?'on':''}">Been here</button><button data-k="want" class="${!isVisit?'on':''}">Want to try</button></div>` : ''}
           ${isVisit?`<div class="mt24"><span class="eyebrow">Rating</span><div class="star-input mt8" id="lStars"></div></div>
             ${!editing && d.date===todayISO() ? (checkedIn() ? `<p class="tag green mt16">${icon('where_to_vote')}Checked in: you’re here</p>`
               : here ? `<p class="muted small mt16">You’re ${distText(placeDistance(venue, here))} away, so this saves as a visit, not a check-in.</p>`
