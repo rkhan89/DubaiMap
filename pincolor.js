@@ -4,13 +4,15 @@
 import * as S from './store.js';
 
 export const PIN_COLORS = [
-  { c:'#F26B5B', n:'Coral' },     { c:'#E5A93C', n:'Mustard', retired:true },  { c:'#3F7FD9', n:'Blue' },     { c:'#2FA59A', n:'Teal', retired:true },
+  { c:'#F26B5B', n:'Coral' },     { c:'#E5A93C', n:'Mustard', retired:true },  { c:'#3F7FD9', n:'Blue', retired:true },  { c:'#2FA59A', n:'Teal', retired:true },
   { c:'#8E5BD6', n:'Violet' },    { c:'#E1699A', n:'Pink' },     { c:'#5F9E3E', n:'Green' },    { c:'#C9622D', n:'Rust' },
-  { c:'#1E6B8F', n:'Ocean' },     { c:'#7B2D5B', n:'Plum' },     { c:'#7A8B99', n:'Slate' },    { c:'#9CC43B', n:'Lime' },
+  { c:'#1E6B8F', n:'Ocean', retired:true },  { c:'#7B2D5B', n:'Plum' },     { c:'#7A8B99', n:'Slate' },    { c:'#9CC43B', n:'Lime' },
+  { c:'#F08A24', n:'Tangerine' }, { c:'#C7323F', n:'Crimson' },  { c:'#7D8A26', n:'Olive' },    { c:'#8A5A3B', n:'Cocoa' },
+  { c:'#B58AE0', n:'Lilac' },
 ];
 export const CORAL = PIN_COLORS[0].c;
-// Teal and Mustard sit too close to the crew's sea-teal and to gold: anyone who chose one keeps it, but they're
-// no longer offered or handed out
+// Teal, Blue and Ocean vanish into the map's sea, and Mustard sits too close to gold: anyone who chose one keeps
+// it, but they're no longer offered or handed out. 13 are offered, so a full crew of 13 friends never repeats one.
 const ACTIVE = PIN_COLORS.filter(p=>!p.retired);
 export const pinChoices = (current)=>PIN_COLORS.filter(p=>!p.retired || p.c===current);
 const valid = c => PIN_COLORS.some(p=>p.c===c);
