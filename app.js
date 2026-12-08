@@ -149,18 +149,17 @@ const seenAt = ()=>{ try{ return +localStorage.getItem(SEEN_KEY)||0; }catch(_){ 
 const fmtMonthName = month => new Date(month+'-01T00:00:00').toLocaleDateString('en-GB', { month:'long' });
 function crewActivity(){
   const me=S.me(); if (!me) return [];
-  const logs = M.activity(40).filter(a=>a.u.id!==me.id).map(a=>({...a, at:a.e.createdAt}));
   const plans = S.events({upcoming:true}).filter(ev=>ev.createdBy!==me.id).map(ev=>({ ev, u:S.user(ev.createdBy), v:S.venue(ev.venueId), at:ev.createdAt })).filter(a=>a.u && a.v);
   // someone tagged you: "Maya tagged you at Ravi" (from any of your crews)
   const tags = S.taggedMe().map(e=>({ e, tag:true, u:S.user(e.userId), v:S.venue(e.venueId), at:e.createdAt })).filter(a=>a.u && a.v);
-  const tagged = new Set(tags.map(a=>a.e.id));
   // friends reacting to your visits: 'Maya loved your visit to Ravi'
   const rxs = S.entries({ userId:me.id, kind:'visit' }).flatMap(e=>S.reactionsOn(e.id).map(r=>({ rx:r, e, u:S.user(r.userId), v:S.venue(e.venueId), at:r.createdAt }))).filter(a=>a.u && a.v);
   // a memory from this day in an earlier month or year (yours, or a visit you were tagged on)
   const m = onThisDay(true), otd = m ? [{ otd:m, u:me, v:m.venue, at:new Date(new Date().toDateString()).getTime() }] : [];
   // a crew's month dropped (the last 30 days): 'Your October page dropped'
   const drops = S.myCrews().flatMap(c=>S.spreadsOf(c).filter(sp=>sp.dropped && sp.visits && Date.now() - sp.droppedAt < 30*864e5).map(sp=>({ drop:sp, crew:c, u:me, v:{}, at:sp.droppedAt })));
-  return [...otd, ...drops.sort((x,y)=>y.at-x.at), ...[...plans, ...tags, ...rxs, ...logs.filter(a=>!tagged.has(a.e.id))].sort((a,b)=>b.at-a.at).slice(0,20)];
+  // the bell is for what needs you; friends' visits and saves are the map sheet's Feed
+  return [...otd, ...drops.sort((x,y)=>y.at-x.at), ...[...plans, ...tags, ...rxs].sort((a,b)=>b.at-a.at).slice(0,20)];
 }
 function paintBell(){
   const acts=crewActivity(), fresh=acts.filter(a=>a.at>seenAt()).length;
@@ -187,7 +186,7 @@ function openActivity(){
         return `<button class="act-row${a.at>since?' new':''}" ${a.tag && a.e.kind==='visit' && !S.myRatingOn(a.e.id) ? `data-rate-tag="${a.e.id}"` : ''} data-venue="${a.v.id}">${avatarHTML(a.u,40)}
           <span class="grow"><span class="act-text"><b>${esc(a.u.name||a.u.handle)}</b> ${verb} <b>${esc(a.v.name)}</b></span>
           <span class="act-sub">${a.tag && !S.myRatingOn(a.e.id) && a.e.kind==='visit' ? '<b class="act-cta">Add your rating</b> • ' : (a.tag?'You were there together • ':'')}${esc(z?z.label:APP.city)} • ${ago(a.e.createdAt)}${a.e.rating?` • ★ ${fmtRating(a.e.rating)}`:''}</span></span>${icon('chevron_right')}</button>`; }).join('')}</div>`
-        : `<div class="empty">${icon('notifications_none')}<p class="muted">${crew?'When your crew logs or saves a place, it shows up here.':'Start a crew and their new places will show up here.'}</p></div>`}`;
+        : `<div class="empty">${icon('notifications_none')}<p class="muted">${crew?'Tags, plans and reactions from your crew show up here. Their new places are in the map’s Feed.':'Start a crew: their tags, plans and reactions will show up here.'}</p></div>`}`;
     body.querySelectorAll('[data-rate-tag]').forEach(r=>r.addEventListener('click', ev=>{ ev.stopImmediatePropagation(); back(); setTimeout(()=>go.rate(r.dataset.rateTag, ()=>paintBell()), 60); }));
     body.querySelectorAll('[data-venue]').forEach(r=>r.addEventListener('click', ()=>{ back(); setTimeout(()=>go.showOnMap(r.dataset.venue), 60); }));
     body.querySelectorAll('[data-drop]').forEach(r=>r.addEventListener('click', ()=>{ back(); setTimeout(()=>go.openDrop(r.dataset.drop), 120); }));
