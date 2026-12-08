@@ -166,7 +166,7 @@ function crewScreen(){
       const members=S.crewMembers(crew);
       if (!crew || members.length<2) return paintSolo(crew);
       const owner=crew.ownerId===me.id;
-      el.innerHTML = topbar({title:S.myCrews().length>1?'Your Crews':'Your Crew', eyebrow:'Visits', back:false}) + `<div class="screen-body">
+      el.innerHTML = topbar({title:S.myCrews().length>1?'Your Crews':'Your Crew', eyebrow:'Crew', back:false}) + `<div class="screen-body">
         ${switcherHTML()}
         <div class="passport mt16"><span class="tape"></span>
           <div class="row" style="align-items:flex-start">
@@ -214,7 +214,7 @@ function crewScreen(){
     };
     const paintSolo=(crew)=>{
       const me=S.me();
-      el.innerHTML = topbar({title:'Your Crew', eyebrow:'Visits', back:false, profile:false, actions:`<span class="tag soft" style="width:48px;height:48px;border-radius:50%;justify-content:center;padding:0;font-size:13px">1/${APP.crewMax}</span>`}).replace('<span class="tb-eyebrow"></span>','<span class="eyebrow" style="color:var(--rust)">Visits</span>') + `<div class="screen-body">
+      el.innerHTML = topbar({title:'Your Crew', eyebrow:'Crew', back:false, profile:false, actions:`<span class="tag soft" style="width:48px;height:48px;border-radius:50%;justify-content:center;padding:0;font-size:13px">1/${APP.crewMax}</span>`}).replace('<span class="tb-eyebrow"></span>','<span class="eyebrow" style="color:var(--rust)">Crew</span>') + `<div class="screen-body">
         ${switcherHTML()}
         <div class="solo-art mt24">
           <div class="solo-card"><div class="inner">${avatarHTML(me,86)}<b>You</b></div>

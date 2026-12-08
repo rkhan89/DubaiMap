@@ -69,9 +69,8 @@ export function addFromLink(prefill, shared, inboxId){
         <textarea class="input mt8 share-in" id="shIn" maxlength="2000" placeholder="https://maps.app.goo.gl/…  or  Ravi Restaurant">${esc(prefill||'')}</textarea>
         <div class="btn-grid mt16"><button class="btn btn-soft" id="shPaste">${icon('content_paste')}Paste</button><button class="btn btn-gold" id="shGo">${icon('travel_explore')}Find it</button></div>
         <div id="shStatus" class="mt24">${status||''}</div>
-        <div class="share-sources mt24"><span class="eyebrow">Works with</span>
-          <div class="chip-wrap mt8"><span class="tag soft">${icon('map')}Google Maps</span><span class="tag soft">${icon('edit_note')}Place names</span><span class="tag soft">${icon('music_note')}TikTok captions</span></div>
-          <p class="muted small mt8">Instagram doesn't let apps read posts: paste the caption or the name instead.</p>
+        <div class="share-sources mt24">
+          <p class="muted small">Works with Google Maps links, place names and TikTok captions. Instagram doesn't let apps read posts: paste the caption or the name instead.</p>
           ${isIOS() ? `<button class="link small mt8" id="shIos">${icon('ios_share')} On iPhone? Share straight to ${esc(APP.name)}</button>` : ''}</div>
       </div>`;
       const inp = el.querySelector('#shIn');
