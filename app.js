@@ -13,6 +13,8 @@ import './onboarding.js';
 import './crew.js';
 import './place.js';
 import './camera.js';
+import './safety.js';
+import { popularRowHTML, bindPopularRow, loadPopular } from './popular.js';
 import './book.js';
 import { primeBadges } from './badges.js';
 import './profile.js';
@@ -63,12 +65,14 @@ document.addEventListener('click', e=>{
 /* =========================================================
    MAP: stamps + overlays
    ========================================================= */
-const PRIO = { crew:5, visited:4, private:3.5, want:3, unlit:0 };
+const PRIO = { crew:5, visited:4, private:3.5, want:3, popular:1, unlit:0 };
+// a place nobody in your crews has been, but on today's Popular in Dubai list
+const stateOf = sum => sum.state==='unlit' && S.popularRank(sum.v.id) ? 'popular' : sum.state;
 let modelCache = [];
 function stampItems(){
   modelCache = M.mapModel(scope());
-  return modelCache.map(sum=>({ id:sum.v.id, w:MAP.placeWorld(sum.v), prio:PRIO[sum.state] + (sum.rating||0)/10 + sum.visitorIds.length/100,
-    faint:sum.state==='unlit', zone:sum.v.zone, label:sum.v.name, rating:sum.rating, recent:sum.latest?sum.latest.createdAt:0, data:sum }));
+  return modelCache.map(sum=>({ id:sum.v.id, w:MAP.placeWorld(sum.v), prio:PRIO[stateOf(sum)] + (sum.rating||0)/10 + sum.visitorIds.length/100,
+    faint:stateOf(sum)==='unlit', zone:sum.v.zone, label:sum.v.name, rating:sum.rating, recent:sum.latest?sum.latest.createdAt:0, data:sum }));
 }
 function renderStamp(cl){
   if (cl.kind==='area' || cl.items.length>1){
@@ -77,7 +81,7 @@ function renderStamp(cl){
     const dots=[...new Set(cl.items.map(i=>{ const s=i.data, last=s.visits.slice().sort((a,b)=>b.createdAt-a.createdAt)[0]||s.latest; return s.state!=='unlit' && last ? colorOf(last.userId) : null; }).filter(Boolean))].slice(0,3);
     return stampHTML('cluster', {count:cl.items.length, cats, dots});
   }
-  const sum=cl.items[0].data, v=sum.v, st=sum.state;
+  const sum=cl.items[0].data, v=sum.v, st=stateOf(sum);
   // whose pin: the latest visit in this view (or the latest save, for a place to try)
   // (a crew pin's face is from a shared visit, never one of your Just me ones)
   const last = sum.visits.filter(e=>st!=='crew' || !e.private).sort((a,b)=>b.createdAt-a.createdAt)[0] || sum.latest;
@@ -210,6 +214,7 @@ function showPeek(venueId){
   else if (sum.state==='visited') tag = `<span class="tag">Visited${sum.myVisitCount>1?` ${sum.myVisitCount}x`:''}</span>`;
   else if (sum.state==='private') tag = `<span class="tag dark">${icon('lock','',true)}Only me</span>`;
   else if (sum.state==='want') tag = '<span class="tag">To try</span>';
+  else if (S.popularRank(v.id)) tag = `<span class="tag pop">${icon('auto_awesome')}Popular this month</span>`;
   else tag = '<span class="tag soft">Undiscovered</span>';
   if (latest) by = `<span class="hand">${sum.latest.kind==='want'?'Saved':'Added'} by ${esc(latest.id===S.me().id?'you':latest.name||latest.handle)} ${agoLong(sum.latest.createdAt)}</span>`;
   const q = sum.noteEntry;
@@ -382,12 +387,13 @@ function renderList(){
       <button class="person-chip${!listCat?' on':''}" data-c="" style="padding-left:var(--sp-3)">All <em>${modelCache.filter(s=>s.state!=='unlit').length}</em></button>
       ${cats.map(c=>`<button class="person-chip${listCat===c?' on':''}" data-c="${c}" style="padding-left:var(--sp-2)"><span style="width:26px;height:26px;display:flex">${iconSvg(c, catById(c).color)}</span>${esc(catById(c).label)} <em>${byCat[c]}</em></button>`).join('')}
     </div>
+    ${popularRowHTML()}
     <div class="feed-head"><span class="hand">${sc.mode==='crew' && crew ? `${esc(crew.name)} shared feed` : 'Your scrapbook'}</span>
       <select class="sort-sel" id="lSort" aria-label="Sort">${[['recent','Recent visits'],['rating','Top rated'],['visits','Most visited'],['name','A–Z']].map(([v,l])=>`<option value="${v}"${listSort===v?' selected':''}>${l}</option>`).join('')}</select></div>
     ${items.map(feedCardHTML).join('') || `<div class="empty">${stampHTML('unlit',{cat:'coffee', big:true})}<h3 class="h-md">No stamps yet</h3><p class="muted">Pin your first place with the + button. It lands on your map as a stamp.</p></div>`}
     ${items.length?`<div class="feed-end"><span class="tag soft">${icon('local_activity')}End of scrapbook page</span><span class="hand">${hidden>0?`${plural(hidden,'more entry','more entries')} hidden by your filters`:`${unlitCount} undiscovered spots still on the map`}</span></div>`:''}
   </div>`;
-  el.querySelector('#lFilter').onclick=openFilters; bindListTab(el);
+  el.querySelector('#lFilter').onclick=openFilters; bindListTab(el); bindPopularRow(el);
   el.querySelector('#lMode').addEventListener('click', e=>{ const b=e.target.closest('button'); if (!b) return; scope().mode=b.dataset.v; scope().members=null; saveScope(); rebuild(); });
   el.querySelector('#lCats').addEventListener('click', e=>{ const b=e.target.closest('[data-c]'); if (!b) return; listCat=b.dataset.c||null; renderList(); });
   el.querySelector('#lSort').onchange=e=>{ listSort=e.target.value; renderList(); };
@@ -520,6 +526,8 @@ async function boot(){
   state.pendingPlace = takeSharedPlace();
   state.sharesRead = readIncoming();          // something shared to Koko from the phone's Share menu
   registerSW();
+  loadPopular();
+  document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) loadPopular(); });
   if (!S.isOnboarded()){ go.onboarding(); noteWaitingShare(); }
   else {
     rebuild(); primeBadges(); scheduleReminders();

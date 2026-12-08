@@ -47,7 +47,7 @@ export function onChange(fn){ listeners.add(fn); return ()=>listeners.delete(fn)
 export const waitingCount = ()=> C.pending().length;
 function emit(what){ listeners.forEach(f=>{ try{ f(what); }catch(e){ console.error(e); } }); }
 
-function fresh(){ return { version:2, meId:null, users:{}, crews:{}, venues:{}, entries:{}, photos:{}, books:{}, events:{}, inbox:{}, pages:{}, ratings:{}, catches:{}, decorations:{}, unlocks:{}, flags:{} }; }
+function fresh(){ return { version:2, meId:null, users:{}, crews:{}, venues:{}, entries:{}, photos:{}, books:{}, events:{}, inbox:{}, pages:{}, ratings:{}, catches:{}, decorations:{}, unlocks:{}, reactions:{}, blocks:{}, popular:[], flags:{} }; }
 function load(){
   try{ const d=JSON.parse(localStorage.getItem(KEY)); if (d && d.version===2) return {...fresh(), ...d}; }catch(_){}
   return fresh();
@@ -122,6 +122,7 @@ export async function pullNow(){
   db.users   = { ...keep(db.users), ...fresh.users };
   db.crews   = { ...keep(db.crews), ...fresh.crews };
   db.venues  = { ...keep(db.venues), ...fresh.venues };
+  popularVenues();          // Popular in Dubai's places stay on this phone's map between pulls
   db.entries = { ...keep(db.entries), ...fresh.entries };
   db.photos  = { ...keep(db.photos), ...fresh.photos };
   db.books   = { ...Object.fromEntries(Object.entries(db.books||{}).filter(([k,b])=>isLocal(k) || isLocal(b.crewId))), ...fresh.books };
@@ -724,6 +725,56 @@ export function ratingsOf(entryId){
   return ratingIdx.get(entryId) || [];
 }
 // can I add my own rating to this visit? (I'm tagged on it and didn't log it)
+/* ---------- Popular in Dubai (0024) ----------
+   The day's list; each place is added to this phone's map (never sent anywhere: the server already has it). */
+export function popular(){ return (db.popular||[]).slice().sort((a,b)=>a.rank-b.rank); }
+export function popularRank(venueId){ const p = (db.popular||[]).find(x=>x.venueId===venueId); return p ? p.rank : 0; }
+function popularVenues(){
+  (db.popular||[]).forEach(p=>{ if (!db.venues[p.venueId]) db.venues[p.venueId] = { id:p.venueId, name:p.name, zone:p.zone, lat:p.lat ?? null, lng:p.lng ?? null, categories:p.categories||[], address:'', createdAt:0, popular:true }; });
+}
+export function setPopular(list){
+  const was = new Set((db.popular||[]).map(p=>p.venueId));
+  // places that dropped off the list leave the map too, unless you or your crew have something there
+  db.popular = (list||[]).slice(0, 10);
+  const now = new Set(db.popular.map(p=>p.venueId));
+  was.forEach(id=>{ const v = db.venues[id]; if (v && v.popular && !now.has(id) && !Object.values(db.entries).some(e=>e.venueId===id)) delete db.venues[id]; });
+  popularVenues(); save('venues');
+}
+
+/* ---------- reactions, blocks, reports (0024) ---------- */
+// a push to the people this concerns, sent once what it's about has reached the server (the outbox runs in order)
+function notifyAfter(kind, id){ if (cloud && APP.social && !volatile && !isLocal(id)) C.queue({ k:'notify', kind, id }); }
+// reactions, report and block are on (the live site turns them on once migration 0024 is applied)
+export const socialOn = ()=> !cloud || !!APP.social;
+export function reactionsOn(entryId){ return Object.values(db.reactions||{}).filter(r=>r.entryId===entryId && !isBlocked(r.userId)); }
+export function myReaction(entryId, kind){ const m=me(); return m ? (db.reactions||{})[entryId+'|'+m.id+'|'+kind] || null : null; }
+// on → off → on. "want" also puts the place on your own want-to-try list (just you). Returns whether it's on now.
+export function toggleReaction(entryId, kind){
+  const m=me(), e=db.entries[entryId]; if (!m || !e || e.userId===m.id) return false;
+  db.reactions = db.reactions||{};
+  const id = entryId+'|'+m.id+'|'+kind, had = db.reactions[id];
+  if (had){ delete db.reactions[id]; save('reactions'); push('reactions', had, 'del'); return false; }
+  const r = { id, entryId, userId:m.id, kind, createdAt:Date.now() };
+  db.reactions[id] = r; save('reactions'); push('reactions', r, 'ins'); notifyAfter('reaction', id);
+  if (kind==='want' && !entries({ venueId:e.venueId, userId:m.id }).length) addEntry({ venueId:e.venueId, kind:'want', private:true, crewIds:[] });
+  return true;
+}
+export function isBlocked(userId){ const m=me(); return !!(m && userId && userId!==m.id && (db.blocks||{})[m.id+'|'+userId]); }
+export function blockedIds(){ const m=me(); return m ? Object.values(db.blocks||{}).filter(b=>b.blockerId===m.id).map(b=>b.blockedId) : []; }
+export function block(userId){
+  const m=me(); if (!m || !userId || userId===m.id) return;
+  db.blocks = db.blocks||{}; const b = { id:m.id+'|'+userId, blockerId:m.id, blockedId:userId, createdAt:Date.now() };
+  db.blocks[b.id] = b; save('blocks'); push('blocks', b, 'ins');
+}
+export function unblock(userId){
+  const m=me(); if (!m) return; const id = m.id+'|'+userId, b = (db.blocks||{})[id]; if (!b) return;
+  delete db.blocks[id]; save('blocks'); push('blocks', b, 'del');
+}
+// a report goes to the server only (nobody reads it in the app); on this phone it's just thanked
+export function report(kind, targetId, reason, note){
+  const m=me(); if (!m) return;
+  if (cloud && !volatile && !isLocal(targetId)){ const id=uid(); C.queue({ k:'ins', t:'reports', id, row:{ id, reporter_id:m.id, target_kind:kind, target_id:String(targetId).slice(0,80), reason, note:String(note||'').slice(0,500) } }); }
+}
 export function canRate(e){ const m=me(); return !!(m && e && e.kind==='visit' && e.userId!==m.id && (e.taggedIds||[]).includes(m.id)); }
 export function myRatingOn(entryId){ const m=me(); return m ? (db.ratings||{})[entryId+'|'+m.id] || null : null; }
 export function rateVisit(entryId, rating, note){

@@ -262,6 +262,7 @@ export function stampHTML(state, o){
   if (state==='visited' && o.visits>1) marks += `<span class="st-badge">#${o.visits}</span>`;
   if ((state==='visited' || state==='crew') && o.rating) marks += `<span class="st-score">★${fmtRating(o.rating)}</span>`;
   if (state==='private') marks += `<span class="st-lock">${icon('lock','',true)}</span>`;
+  if (state==='popular') marks += `<span class="st-pop">${icon('auto_awesome','',true)}</span>`;
   if (state==='crew' && o.avatars) marks += `<span class="st-avs">${o.avatars}</span>`;
   // whose it is: the ring in their pin colour, and their face in a small circle (crew view, close up)
   if (o.head) marks += `<span class="st-head">${o.head}</span>`;

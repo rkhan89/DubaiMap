@@ -248,6 +248,14 @@ textarea.input{min-height:110px;resize:none;line-height:1.45;}
 .stamp.big .st-label{font-size:9px;}
 .st-unlit .st-paper{background:rgba(255,248,245,.9);border-color:#c9b8a4;box-shadow:0 0 0 2px rgba(255,255,255,.7);opacity:.85;}
 .st-unlit .st-ico{opacity:.75;}
+/* Popular in Dubai: a place nobody in your crews has been yet, on this month's list */
+.st-popular .st-paper{background:var(--paper);border-color:var(--gold);border-style:dashed;}
+.st-pop{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1d1712;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--surface);}
+.st-pop .ms{font-size:14px;}
+.tag.pop{background:var(--gold-soft, #f9eeda);color:var(--ink);}
+.pop-row{gap:var(--sp-2);}
+.pop-card{flex:none;width:132px;display:flex;flex-direction:column;gap:2px;padding:var(--sp-2) var(--sp-3);border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm);text-align:left;min-height:44px;}
+.pop-card .pop-ico svg{width:24px;height:24px;}
 .st-want .st-paper{background:var(--gold-fixed);border-color:var(--gold);}
 .st-ribbon{position:absolute;top:-2px;right:-2px;width:26px;height:26px;overflow:hidden;}
 .st-ribbon{font-size:0;}
