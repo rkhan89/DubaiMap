@@ -48,7 +48,7 @@ export function mountBook(stage, o){
     const el = pageLeaves[i]; if (!el || el.dataset.filled) return;
     el.dataset.filled = '1';
     const p = pages[i];
-    el.innerHTML = `<div class="kb-scale">${p.spread ? spreadPageHTML(p.spread, p.side, { paper:o.paper }) : pageHTML(p, { book:o.book, n:i+1, total, paper:o.paper, live:true })}</div>`;
+    el.innerHTML = `<div class="kb-scale">${p.spread ? spreadPageHTML(p.spread, p.side, { paper:o.paper, book:o.book }) : pageHTML(p, { book:o.book, n:i+1, total, paper:o.paper, live:true })}</div>`;
   };
   // the open page now; its neighbours (and their map postcards) when the phone is idle, so a turn never waits
   const idle = window.requestIdleCallback ? fn=>requestIdleCallback(fn, { timeout:400 }) : fn=>setTimeout(fn, 60);

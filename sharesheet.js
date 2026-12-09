@@ -19,7 +19,7 @@ const daysLeft = iso => Math.max(0, Math.ceil((Date.parse(iso) - Date.now())/864
 // target: { book, pg, n } for a visit's page, { book, spread, side } for a spread, or { book } for the book itself
 export function shareSheet(target){
   const me = S.me(), e = target.pg && target.pg.entry, sp = target.spread;
-  const what = sp ? 'spread' : e ? 'page' : 'book';
+  const what = sp ? 'month' : e ? 'page' : 'book';
   // who may share: your own page always; a crew page if you're in a crew it's shared with; a spread if it's your crew's
   const crewIds = S.myCrews().map(c=>c.id);
   const mayLink = sp ? crewIds.includes(sp.crewId) : e ? (e.userId===me.id || (!e.private && (e.crewIds||[]).some(id=>crewIds.includes(id)))) : false;

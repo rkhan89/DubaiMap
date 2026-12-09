@@ -362,14 +362,15 @@ function openFeed(bookId, opts){
    ========================================================= */
 // the order of the pages: by date, oldest first; by place, each place's visits together (the place you've been
 // most recently last), in date order
-// (a crew book by date: each month's spread, left and right page, after the month's last visit)
-function bookOrder(pgs, mode, spreads){
+// (by date, each month opens with its cover page: a crew's month from its spread, any other book's from its pages)
+function bookOrder(pgs, mode, spreads, bookId){
   const asc = pgs.slice().sort((a,c)=>(a.date||'').localeCompare(c.date||'') || (a.createdAt||0)-(c.createdAt||0));
   if (mode !== 'place'){
-    if (!spreads || !spreads.length) return asc;
-    const out = [], byMonth = new Map(spreads.map(sp=>[sp.month, sp]));
-    asc.forEach((p, i)=>{ out.push(p); const m = (p.date||'').slice(0,7), next = asc[i+1];
-      if (byMonth.has(m) && (!next || (next.date||'').slice(0,7) !== m)){ const sp = byMonth.get(m); ['L','R'].forEach(side=>out.push({ id:'spread|'+sp.id+'|'+side, spread:sp, side, date:p.date, photos:[] })); } });
+    if (!spreads) return asc;
+    const out = [], byMonth = new Map(spreads.map(sp=>[sp.month, sp])), seen = new Set();
+    asc.forEach((p, i)=>{ const m = (p.date||'').slice(0,7), prev = asc[i-1];
+      if (m && (!prev || (prev.date||'').slice(0,7) !== m)){ const sp = byMonth.get(m) || P.monthCover(bookId, m, asc, seen); out.push({ id:'spread|'+sp.id+'|L', spread:sp, side:'L', date:m+'-01', photos:[] }); }
+      out.push(p); if (p.entry) seen.add(p.entry.venueId); });
     return out;
   }
   const by = new Map(); asc.forEach(p=>{ const k = p.entry ? p.entry.venueId : p.venueId; if (!by.has(k)) by.set(k, []); by.get(k).push(p); });
@@ -383,11 +384,13 @@ function openPages(bookId, opts){
   opts = opts || {};
   const b = S.book(bookId); if (!b) return;
   let mode = opts.mode || 'date', filter = opts.filter || {}, view = null, pgs = [];
+  // the pages in order, each month behind its cover (not while filtered)
+  const orderOf = ()=>bookOrder(pagesOf(b, filter), mode, filterCount(filter) ? null : b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : [], b.id);
   openScreen(el=>{
     el.classList.add('book-screen');
     const paint = (startAt)=>{
       view && view.destroy();
-      pgs = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' && !filterCount(filter) ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null);
+      pgs = orderOf();
       const nf = filterCount(filter);
       el.innerHTML = pagesHead(b, pgs) + `<div class="kb-stage" id="kbStage"></div>
         ${pgs.length ? barHTML() : ''}`;
@@ -401,7 +404,7 @@ function openPages(bookId, opts){
       // page you can dress up
       const paintBar = (pg)=>{
         const e = pg && pg.entry, me = S.me();
-        wand.hidden = !(pg && (pg.entry || (pg.spread && !pg.spread.dropped)));
+        wand.hidden = !(pg && (pg.entry || (pg.spread && !pg.spread.dropped && !pg.spread.local)));
         const mine = e && e.userId === me.id, loves = e ? S.reactionsOn(e.id).length : 0;
         react.hidden = !(e && !e.private && S.socialOn() && (!mine || loves));
         if (!react.hidden){
@@ -433,7 +436,7 @@ function openPages(bookId, opts){
         if (e.userId === S.me().id) return reactionsSheet(e);
         const on = S.toggleReaction(e.id, 'love'); haptic(on ? 'tap' : 'tick'); paintBar(pgs[view.index]); view.refill(view.index); };
       addPh.onclick = ()=>{ const e = pgs[view.index] && pgs[view.index].entry; if (e) addYourPhoto(e, ()=>paint(view.index)); };
-      wand.onclick = ()=>{ const pg = pgs[view.index]; if (pg && (pg.entry || pg.spread)) decorate({ book:b, pg, n:view.index+1, after:()=>paint(view.index) }); };
+      wand.onclick = ()=>{ const pg = pgs[view.index]; if (pg && (pg.entry || (pg.spread && !pg.spread.local))) decorate({ book:b, pg, n:view.index+1, after:()=>paint(view.index) }); };
     };
     // taps inside a page
     const act = (e)=>{
@@ -452,17 +455,17 @@ function openPages(bookId, opts){
     // repaint when something changes (a new page, a crewmate's edit), staying on the same page
     const off = S.onChange(w=>{ if (!el.isConnected){ off(); view && view.destroy(); return; } if (['entries','photos','pages','sync','books','ratings'].includes(w)) paint(view ? view.index : undefined); });
     // opened at a month (this month, from the Scrapbook tab): its newest page, so the month just added is in view
-    const order0 = ()=>bookOrder(pagesOf(b, filter), mode, b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null);
-    const atMonth = opts.month ? (()=>{ const o = order0(); let k = -1; o.forEach((p, i)=>{ if (p.entry && monthKey(p.date)===opts.month) k = i; }); return k >= 0 ? k : undefined; })() : undefined;
-    const at = atMonth !== undefined ? atMonth : opts.pageId ? (()=>{ const i = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null).findIndex(p=>p.id===opts.pageId || (p.entry && opts.pageId.endsWith('|'+p.entry.id))); return i >= 0 ? i : undefined; })() : undefined;
-    // the monthly drop: open on the page before the spread, turn onto it, then the share card slides up
+    const atMonth = opts.month ? (()=>{ const o = orderOf(); let k = -1; o.forEach((p, i)=>{ if (p.entry && monthKey(p.date)===opts.month) k = i; }); return k >= 0 ? k : undefined; })() : undefined;
+    const at = atMonth !== undefined ? atMonth : opts.pageId ? (()=>{ const i = orderOf().findIndex(p=>p.id===opts.pageId || (p.entry && opts.pageId.endsWith('|'+p.entry.id))); return i >= 0 ? i : undefined; })() : undefined;
+    // the monthly drop: open on the page before the month's cover, turn onto it as the closing stamp slams down,
+    // then the share card slides up
     requestAnimationFrame(()=>{
       if (!opts.dropSpread) return paint(at);
-      const order = bookOrder(pagesOf(b, filter), mode, S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)));
+      const order = orderOf();
       const k = order.findIndex(p=>p.spread && p.spread.id===opts.dropSpread && p.side==='L');
       paint(k > 0 ? k - 1 : undefined);
       if (k < 0) return;
-      setTimeout(()=>{ if (!el.isConnected || !view) return; view.turnTo(k); moments.drop();
+      setTimeout(()=>{ if (!el.isConnected || !view) return; const st = view.pageEl(k)?.querySelector('.mc-done'); if (st) st.classList.add('slam'); view.turnTo(k); moments.drop();
         setTimeout(()=>{ if (el.isConnected) shareSheet({ book:b, spread:pgs[k].spread, side:'L' }); }, 1500); }, 1400);
     });
   }, { replace:!!opts.replace, instant:!!opts.replace, onClose:()=>{ view && view.destroy(); } });

@@ -212,5 +212,13 @@ export function spreadData(crew, month, w){
   const first = [...best.values()].sort((a,b)=>b.rating-a.rating || (b.p.createdAt||0)-(a.p.createdAt||0));
   const rest = shots.filter(s=>!first.includes(s)).sort((a,b)=>b.raters-a.raters || b.rating-a.rating || (b.p.createdAt||0)-(a.p.createdAt||0));
   return { id:spreadId(crew.id, month), crewId:crew.id, month, visits:inM.length, places:places.length, newPlaces:places.filter(v=>!before.has(v)).length,
-    districts:new Set(places.map(v=>venueOf(v).zone).filter(Boolean)).size, venueIds:places, photos:[...first, ...rest].slice(0, 6).map(s=>s.p), entries:inM };
+    districts:new Set(places.map(v=>venueOf(v).zone).filter(Boolean)).size, venueIds:places, photos:[...first, ...rest].slice(0, 6).map(s=>s.p), entries:inM,
+    people:crew.memberIds.filter(id=>inM.some(e=>e.userId===id || (e.taggedIds||[]).includes(id))) };
+}
+/* ---------- a month's cover in any other book ----------
+   Your journal (and the older books) get a cover page per month too, worked out from the book's own pages. */
+export function monthCover(bookId, month, pages, before){
+  const inM = pages.filter(p=>p.entry && (p.date||'').slice(0,7)===month), places = [...new Set(inM.map(p=>p.entry.venueId))];
+  return { id:bookId+'|'+month, local:true, crewId:null, month, visits:inM.length, places:places.length, newPlaces:places.filter(v=>!before.has(v)).length,
+    venueIds:places, people:[...new Set(inM.flatMap(p=>[p.entry.userId, ...(p.entry.taggedIds||[])]))], photos:inM.flatMap(p=>p.photos||[]).slice(0, 6), dropped:spreadDropped(month) };
 }

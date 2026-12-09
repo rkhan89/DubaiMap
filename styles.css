@@ -1788,6 +1788,24 @@ img.developing{animation:develop 1.5s ease-out forwards;}
 /* ---------- the monthly spread (paper.js) ---------- */
 .kb-month-stamp{align-self:flex-start;margin:14px 0 0 2px;padding:6px 14px;border:3px double rgba(179,38,30,.8);border-radius:6px;color:rgba(179,38,30,.88);font-family:var(--f-type);font-weight:700;font-size:24px;letter-spacing:.08em;transform:rotate(var(--r,-3deg));mix-blend-mode:multiply;}
 .kb-spread-map{height:230px;margin-top:16px;}
+/* a month's cover page: the name in script, how it went, its pins, who went, and the days to go or its closing stamp */
+.kb-page.mc{padding:22px 22px 16px 30px;}
+.mc-head{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-p2);}
+.mc-head span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.mc-month{margin:10px 0 0;font-family:var(--f-script);font-weight:400;font-size:76px;line-height:.9;letter-spacing:0;color:var(--ink-p);}
+.mc-how{margin:6px 0 0;font-size:15px;font-weight:600;color:var(--ink-p);}
+.mc-map{height:236px;margin-top:20px;}
+.mc-blank{display:block;flex:1;}
+.mc-faces{display:flex;align-items:center;gap:10px;margin-top:22px;font-size:13.5px;font-weight:600;min-width:0;}
+.mc-faces>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.mc-live{position:absolute !important;left:30px;bottom:14px;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#3b2717;color:#fff;font-size:12px;font-weight:700;}
+.mc-live i{width:7px;height:7px;border-radius:50%;background:#7fd26b;}
+/* the closing stamp, once the month is over; it slams down when the bell opens the month */
+.mc-done{position:absolute !important;right:26px;bottom:34px;padding:6px 14px;border:3px double rgba(179,38,30,.85);border-radius:6px;color:rgba(179,38,30,.9);font-family:var(--f-type);font-weight:700;font-size:23px;letter-spacing:.04em;transform:rotate(-8deg);mix-blend-mode:multiply;}
+.mc-done.slam{animation:mcSlam .5s cubic-bezier(.2,1.6,.4,1) .75s both;}
+@keyframes mcSlam{0%{opacity:0;transform:rotate(-14deg) scale(2.2);} 55%{opacity:1;transform:rotate(-7deg) scale(.92);} 100%{opacity:1;transform:rotate(-8deg) scale(1);}}
+@media (prefers-reduced-motion: reduce){ .mc-done.slam{animation:mcFade .3s both;} }
+@keyframes mcFade{from{opacity:0;}}
 .kb-pins{position:absolute !important;inset:8px;pointer-events:none;}
 .kb-pins i{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#b3261e;color:#fff;font-style:normal;font-family:var(--f-type);font-weight:700;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.35);}
 .kb-counts{display:flex;flex-direction:column;gap:6px;margin:18px 0 0;}

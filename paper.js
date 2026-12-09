@@ -1,7 +1,8 @@
 // A scrapbook page on paper. Every visit is one page, built from the visit: the photos as taped polaroids (or, with no
 // photos, a drawn card of the place's kind), the rating as an ink rubber stamp, the note in handwriting, the place,
 // the date in words, the faces of who was there, the reactions, a note on a torn strip, and the page number.
-// A crew's month is a spread of two more pages: the month stamped big over a map of its pins, and its photos.
+// Every month opens with a cover page: the month's name, a small map of its pins, how many visits and places, who
+// went, and how long it has to go (live all month) or its closing stamp once it's over.
 //
 // Pages are laid out on a fixed design canvas (PAGE_W x PAGE_H) and scaled to fit the screen, so a page looks the
 // same on every phone, a sticker's position (0 to 1 on each axis) lands on the same spot, and an export renders
@@ -16,6 +17,7 @@ import { avatarStack } from './avatar.js';
 import { icon } from './ui.js';
 import { develops } from './feel.js';
 import { decoLayerHTML } from './deco.js';
+import * as P from './pages.js';
 
 export const PAGE_W = 360, PAGE_H = 600;
 export const PAPERS = [['plain','Plain'],['dotted','Dotted'],['grid','Grid'],['kraft','Kraft']];
@@ -117,23 +119,29 @@ export function pageHTML(pg, ctx){
   </article>`;
 }
 
-/* ---------- a crew's monthly spread: two pages ----------
-   Left: the month stamped big, a crop of the map with every place the crew stamped that month, and how many places,
-   new places and districts. Right: up to six polaroids. Decorated like any page ("<spread id>:L" and ":R"). */
+/* ---------- a month's cover page ----------
+   The first page of every month in a book, built live all month: the month's name, a crop of the map with its pins,
+   how many visits and places (and how many were new), the faces of who went, and how many days it has to go. Once the
+   month is over it carries its closing stamp ("December, done"). A crew's month can be decorated ("<spread id>:L");
+   your journal's months can't (sp.local). The right-hand "month in photos" page only appears on the story card now. */
+export const daysToGo = (month, now)=>{ const end = P.monthEnd(month), t = now == null ? Date.now() : now; return t >= end ? 0 : Math.floor((end - t) / 864e5); };
 export function spreadPageHTML(sp, side, ctx){
   const me = S.me(), crew = S.myCrews().find(c=>c.id===sp.crewId), d = new Date(sp.month+'-01T00:00:00');
   const title = d.toLocaleDateString('en-GB', { month:'long', year:'numeric' }).toUpperCase();
-  const deco = decoLayerHTML(S.decorationsOn('spread', sp.id+':'+side), { meId:me.id });
+  const deco = sp.local ? '' : decoLayerHTML(S.decorationsOn('spread', sp.id+':'+side), { meId:me.id });
   if (side === 'L'){
-    return `<article class="kb-page kb-spread spread-l paper-${esc(ctx.paper||'plain')}" data-page-id="${esc('spread|'+sp.id+'|L')}" data-spread="${esc(sp.id)}" aria-label="${esc(crew?.name||'Crew')} drop, ${esc(title)}, left page">
-      <span class="kb-ribbon" aria-hidden="true"></span>
-      <header class="kb-head"><span class="kb-date">${esc(crew?.name || 'Crew')} • crew drop</span><span class="kb-geo">${sp.dropped ? 'DROPPED' : 'OPEN UNTIL THE 1ST'} • ${esc(APP.city.toUpperCase())}</span></header>
-      <span class="kb-month-stamp" style="--r:${tilt('m'+sp.id, 6).toFixed(1)}deg">${esc(title)}</span>
-      <span class="kb-pc-map kb-spread-map"><canvas class="kb-map" data-map-venues="${esc(sp.venueIds.join(','))}" aria-label="Map of the places your crew stamped in ${esc(title.toLowerCase())}"></canvas><span class="kb-pins"></span></span>
-      <dl class="kb-counts">
-        <div><dt>Places</dt><dd>${sp.places}</dd></div><div><dt>New to the crew</dt><dd>${sp.newPlaces}</dd></div><div><dt>Districts</dt><dd>${sp.districts}</dd></div>
-      </dl>
-      <span class="kb-num">${esc(title.toLowerCase().replace(/^\w/, c=>c.toUpperCase()))}</span>
+    const month = d.toLocaleDateString('en-GB', { month:'long' }), year = d.getFullYear();
+    const name = crew ? crew.name : (ctx.book && ctx.book.kind !== 'everything' && ctx.book.title) || 'Your journal';
+    const people = (sp.people||[]).map(S.user).filter(Boolean), left = sp.dropped ? 0 : daysToGo(sp.month);
+    const how = `${plural(sp.visits, 'visit')} • ${plural(sp.places, 'place')}${sp.newPlaces && sp.newPlaces < sp.places ? ` • ${sp.newPlaces} new` : ''}`;
+    return `<article class="kb-page kb-spread spread-l mc paper-${esc(ctx.paper||'plain')}${sp.dropped ? ' done' : ''}" data-page-id="${esc('spread|'+sp.id+'|L')}" data-spread="${esc(sp.id)}" aria-label="${esc(name)}, ${esc(month)} ${year}: ${esc(how)}">
+      <header class="mc-head"><span>${esc(name)}</span><span>${year}</span></header>
+      <h2 class="mc-month">${esc(month)}</h2>
+      <p class="mc-how">${esc(how)}</p>
+      ${sp.venueIds.length ? `<span class="kb-pc-map kb-spread-map mc-map"><canvas class="kb-map" data-map-venues="${esc(sp.venueIds.join(','))}" aria-label="Map of the places from ${esc(month)}"></canvas><span class="kb-pins"></span></span>` : '<span class="mc-map mc-blank"></span>'}
+      ${people.length ? `<div class="mc-faces">${avatarStack(people, 30, 4)}<span>${esc(facesText(people, me.id))}</span></div>` : ''}
+      ${sp.dropped ? `<span class="mc-done" role="img" aria-label="${esc(month)}, done">${esc(month)}, done</span>` : `<span class="mc-live"><i></i>${left >= 1 ? `${plural(left, 'day')} to go` : 'Last day'}</span>`}
+      <span class="kb-num">${esc(month)}</span>
       <div class="kb-deco" aria-hidden="true">${deco}</div>
     </article>`;
   }

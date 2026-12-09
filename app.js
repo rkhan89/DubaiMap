@@ -157,7 +157,7 @@ function crewActivity(){
   const rxs = S.entries({ userId:me.id, kind:'visit' }).flatMap(e=>S.reactionsOn(e.id).map(r=>({ rx:r, e, u:S.user(r.userId), v:S.venue(e.venueId), at:r.createdAt }))).filter(a=>a.u && a.v);
   // a memory from this day in an earlier month or year (yours, or a visit you were tagged on)
   const m = onThisDay(true), otd = m ? [{ otd:m, u:me, v:m.venue, at:new Date(new Date().toDateString()).getTime() }] : [];
-  // a crew's month dropped (the last 30 days): 'Your October page dropped'
+  // a crew's month is over (the last 30 days): 'October, done', which opens its story card
   const drops = S.myCrews().flatMap(c=>S.spreadsOf(c).filter(sp=>sp.dropped && sp.visits && Date.now() - sp.droppedAt < 30*864e5).map(sp=>({ drop:sp, crew:c, u:me, v:{}, at:sp.droppedAt })));
   // the bell is for what needs you; friends' visits and saves are the map sheet's Feed
   return [...otd, ...drops.sort((x,y)=>y.at-x.at), ...[...plans, ...tags, ...rxs].sort((a,b)=>b.at-a.at).slice(0,20)];
@@ -176,7 +176,7 @@ function openActivity(){
       ${acts.length ? `<div class="act-list">${acts.map(a=>{
         const z=MAP.zoneById(a.v.zone);
         if (a.drop){ return `<button class="act-row drop${a.at>since?' new':''}" data-drop="${esc(a.drop.id)}"><span class="act-ico">${icon('auto_stories')}</span>
-          <span class="grow"><span class="act-text"><b>Your ${esc(fmtMonthName(a.drop.month))} page dropped</b></span><span class="act-sub">${esc(a.crew.name)} • ${a.drop.places} places • tap to open the spread</span></span>${icon('chevron_right')}</button>`; }
+          <span class="grow"><span class="act-text"><b>${esc(fmtMonthName(a.drop.month))}, done</b></span><span class="act-sub">${esc(a.crew.name)} • ${plural(a.drop.places, 'place')} • tap for the story card</span></span>${icon('chevron_right')}</button>`; }
         if (a.otd){ return `<button class="act-row otd${a.at>since?' new':''}" data-otd="1"><span class="act-ico">${icon('history')}</span>
           <span class="grow"><span class="act-text"><b>${esc(a.otd.when)}</b> ${esc(a.otd.text)}</span><span class="act-sub">On this day • tap to open the page</span></span>${icon('auto_stories')}</button>`; }
         if (a.ev){ const d=new Date(a.ev.when); return `<button class="act-row${a.at>since?' new':''}" data-event="${a.ev.id}">${avatarHTML(a.u,40)}
