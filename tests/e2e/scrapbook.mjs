@@ -106,7 +106,8 @@ export default async function scrapbook(h){
     expect(on === 'false', 'sounds switch '+on);
   });
   await step('motions: a month jump flips to its cover; a love stamps the corner; a photo lifts into the viewer and a swipe down puts it back', async ()=>{
-    await h.js(async ()=>{ const U=await import('/ui.js'), S=await import('/store.js'), {go}=await import('/go.js'); U.closeAll(); setTimeout(()=>go.book(S.shelf().crews[0].id), 400); });
+    await h.load();
+    await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); go.book(S.shelf().crews[0].id); });
     for (let k = 0; k < 40 && !(await h.js(()=>/Page \d+ of/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
     await h.sleep(800);
     const m = await h.js(async ()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'), ms = [...s.querySelectorAll('[data-month]')], t = ms[ms.length-1]; t.click(); await new Promise(r=>setTimeout(r, 1800)); return { want:t.dataset.month, open:s.querySelector('.kb-page.open')?.dataset.pageId||'' }; });
@@ -130,7 +131,7 @@ export default async function scrapbook(h){
   });
   // last: a brand-new person on this phone (everything above is wiped)
   await step('first run: a made-up month and one button; the first check-in tapes into the real month', async ()=>{
-    await h.js(()=>{ localStorage.clear(); addEventListener('pagehide', ()=>localStorage.clear()); }); await h.load();
+    await h.load(); await h.js(()=>{ localStorage.clear(); addEventListener('pagehide', ()=>localStorage.clear()); }); await h.load();
     await h.js(async ()=>{ const S=await import('/store.js'); S.signIn({ email:'first@example.test' }); S.updateMe({ handle:'first', name:'First', onboarded:true }); S.setFlag('coachDone'); S.setFlag('tourDone'); S.flush(); });
     await h.load();
     await h.click('[data-tab="shelf"]'); await h.sleep(900);
@@ -138,8 +139,9 @@ export default async function scrapbook(h){
     expect(r.sample && /How your first month could look/.test(r.eyebrow) && /Check in somewhere/.test(r.btn) && !r.books, 'first run '+JSON.stringify(r));
     await h.shot('sb-first-run');
     await h.js(async ()=>{ const S=await import('/store.js'); const v = S.addVenue({ name:'Test Karak', zone:'satwa', categories:['karak'], lat:25.23, lng:55.28 }); S.addEntry({ venueId:v.id, rating:4, date:new Date().toISOString().slice(0,10) }); });
-    await h.sleep(900);
-    const t = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { sample:!!s.querySelector('.tm-sample'), real:!!s.querySelector('.tm-spread[data-month-book]'), taped:s.querySelectorAll('.tm-pol.tm-new').length }; });
+    for (let k = 0; k < 16 && !(await h.js(()=>document.querySelectorAll('.tm-pol.tm-new').length)); k++) await h.sleep(250);
+    const t = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { sample:!!s.querySelector('.tm-sample'), real:!!s.querySelector('.tm-spread[data-month-book]'), taped:s.querySelectorAll('.tm-pol.tm-new').length,
+      top:s.className, over:[...document.querySelectorAll('.sheet.in, .tapein')].map(x=>x.className+':'+(x.innerText||'').slice(0, 60)) }; });
     expect(!t.sample && t.real && t.taped === 1, 'after the first check-in '+JSON.stringify(t));
   });
 }

@@ -45,6 +45,9 @@ for (const theme of ['light', 'dark']){
   await p.evaluate(()=>document.querySelector('#screens .screen.in:last-of-type #kbReact').click()); await sleep(700); await shot('14-visit-reacted');
   await run('15-visit-drawn', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const mine = S.entries({ userId:S.me().id, kind:'visit' }).sort((a, c)=>c.date.localeCompare(a.date))[0]; go.book(S.shelf().crews[0].id, { pageId:'x|'+mine.id }); }, 3500);
   await run('16-sticker-tray', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 3000)); document.querySelector('#screens .screen.in:last-of-type [data-kb="prev"]').click(); await new Promise(r=>setTimeout(r, 1400)); document.querySelector('#kbWand').click(); }, 1500);
+  // a month's cover: this month (live) and a finished one (its closing stamp)
+  await run('17-month-cover', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const sp = S.spreadsOf(S.myCrew()).slice(-1)[0]; go.bookPage(S.shelf().crews[0].id, 'spread|'+sp.id+'|L'); }, 3500);
+  await run('18-month-done', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const sp = S.spreadsOf(S.myCrew()).filter(s=>s.dropped).slice(-1)[0]; go.bookPage(S.shelf().crews[0].id, 'spread|'+sp.id+'|L'); }, 3500);
   await p.close();
 }
 await b.close();

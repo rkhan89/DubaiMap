@@ -24,7 +24,8 @@ export default async function drops(h){
     expect(!(await h.js(()=>!!document.querySelector('#screens .screen.in:last-of-type .spread-r'))), 'the month-in-photos page is still in the book');
   });
   await step('your journal has month covers too (no stickers on them)', async ()=>{
-    await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); go.book(S.shelf().everything.id); await new Promise(r=>setTimeout(r, 2500)); document.querySelector('#screens .screen.in:last-of-type [data-month]').click(); });
+    const had = await h.js(async ()=>{ const S=await import('/store.js'), P=await import('/pages.js'), {go}=await import('/go.js'); const b = S.shelf().everything; if (!P.bookPages(b, S.pagesWorld(), {}).length){ S.addEntry({ venueId:S.venues()[0].id, rating:4, private:true }); await new Promise(r=>setTimeout(r, 300)); } const pg = P.bookPages(b, S.pagesWorld(), {})[0]; if (!pg) return false; go.bookPage(b.id, 'spread|'+b.id+'|'+pg.date.slice(0, 7)+'|L'); return true; });
+    expect(had, 'the journal has no pages');
     for (let k = 0; k < 20 && !(await h.js(()=>!!document.querySelector('#screens .screen.in:last-of-type .kb-page.open.mc'))); k++) await h.sleep(250);
     const r = await h.js(()=>({ cover:!!document.querySelector('#screens .screen.in:last-of-type .kb-page.open.mc'), wand:document.querySelector('#screens .screen.in:last-of-type #kbWand')?.hidden }));
     expect(r.cover && r.wand, JSON.stringify(r));
