@@ -88,13 +88,13 @@ function drawnHTML(cat, e, live){
   return `<div class="vp-drawn"><span class="vp-drawn-ico">${iconSvg(c.id, c.color)}</span><span class="vp-drawn-kind">${esc(c.label)}</span>
     ${can ? `<button class="vp-add" data-addphoto="${esc(e.id)}">${icon('add_a_photo')}Add a photo</button>` : ''}</div>`;
 }
-// the reactions on the foot of the page: "♥ 3", "Maya wants to go"
+// the reactions: loves as an ink heart stamped crooked on the page's corner ("♥ 3"); "Maya wants to go" on its foot
 function pageReactionsHTML(e){
   if (!e || e.private || !S.socialOn()) return '';
   const all = S.reactionsOn(e.id), loves = all.filter(r=>r.kind==='love').length, wants = all.filter(r=>r.kind==='want').map(r=>S.user(r.userId)).filter(Boolean);
   if (!loves && !wants.length) return '';
   const wantText = wants.length === 1 ? `${(wants[0].name||'').split(' ')[0] || '@'+wants[0].handle} wants to go` : `${wants.length} want to go`;
-  return `<div class="vp-rx">${loves ? `<span class="vp-rxb" role="img" aria-label="${plural(loves, 'love')}">${icon('favorite', '', true)}${loves}</span>` : ''}${wants.length ? `<span class="vp-rxb">${icon('bookmark_add', '', true)}${esc(wantText)}</span>` : ''}</div>`;
+  return `${loves ? `<span class="vp-love" role="img" aria-label="${plural(loves, 'love')}">${icon('favorite', '', true)}<b>${loves}</b></span>` : ''}${wants.length ? `<div class="vp-rx"><span class="vp-rxb">${icon('bookmark_add', '', true)}${esc(wantText)}</span></div>` : ''}`;
 }
 // ctx: { book, n (page number), total, paper, live (in the book: buttons that do things) }
 export function pageHTML(pg, ctx){

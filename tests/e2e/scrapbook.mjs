@@ -105,6 +105,29 @@ export default async function scrapbook(h){
     const on = await h.js(()=>document.querySelector('#sSounds')?.getAttribute('aria-checked'));
     expect(on === 'false', 'sounds switch '+on);
   });
+  await step('motions: a month jump flips to its cover; a love stamps the corner; a photo lifts into the viewer and a swipe down puts it back', async ()=>{
+    await h.js(async ()=>{ const U=await import('/ui.js'), S=await import('/store.js'), {go}=await import('/go.js'); U.closeAll(); setTimeout(()=>go.book(S.shelf().crews[0].id), 400); });
+    for (let k = 0; k < 40 && !(await h.js(()=>/Page \d+ of/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
+    await h.sleep(800);
+    const m = await h.js(async ()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'), ms = [...s.querySelectorAll('[data-month]')], t = ms[ms.length-1]; t.click(); await new Promise(r=>setTimeout(r, 1800)); return { want:t.dataset.month, open:s.querySelector('.kb-page.open')?.dataset.pageId||'' }; });
+    expect(m.open.endsWith(m.want+'|L'), 'month jump '+JSON.stringify(m));
+    const r = await h.js(async ()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'), S = await import('/store.js');
+      for (let k = 0; k < 30; k++){ const pg = s.querySelector('.kb-page.open'), e = pg && S.entry(pg.dataset.entry||''), r = s.querySelector('#kbReact');
+        if (e && e.userId !== S.me().id && !r.hidden && /React/.test(r.textContent) && pg.querySelector('.kb-pol img')) break;
+        s.querySelector('[data-kb="next"]').click(); await new Promise(r=>setTimeout(r, 900)); }
+      s.querySelector('#kbReact').click(); await new Promise(r=>setTimeout(r, 150));
+      const pg = s.querySelector('.kb-page.open');
+      return { stamp:pg?.querySelector('.vp-love')?.className||'', bar:s.querySelector('#kbReact').textContent }; });
+    expect(/stamp-in/.test(r.stamp) && /Loved/.test(r.bar), 'react '+JSON.stringify(r));
+    await h.shot('sb-loved');
+    const l = await h.js(async ()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); s.querySelector('.kb-page.open .kb-pol img').click(); await new Promise(r=>setTimeout(r, 100));
+      const mid = !!document.querySelector('.lift-ghost'); await new Promise(r=>setTimeout(r, 900));
+      const img = document.querySelector('.screen.viewer #vImg'); const T = y=>new Touch({ identifier:1, target:img, clientX:200, clientY:y });
+      img.dispatchEvent(new TouchEvent('touchstart', { touches:[T(300)], changedTouches:[T(300)], bubbles:true })); img.dispatchEvent(new TouchEvent('touchend', { touches:[], changedTouches:[T(440)], bubbles:true }));
+      await new Promise(r=>setTimeout(r, 800));
+      return { mid, gone:!document.querySelector('.lift-ghost'), viewer:!!document.querySelector('.screen.viewer.in'), book:!!document.querySelector('#screens .screen.in:last-of-type .kb-book') }; });
+    expect(l.mid && l.gone && !l.viewer && l.book, 'lift and swipe down '+JSON.stringify(l));
+  });
   // last: a brand-new person on this phone (everything above is wiped)
   await step('first run: a made-up month and one button; the first check-in tapes into the real month', async ()=>{
     await h.js(()=>{ localStorage.clear(); addEventListener('pagehide', ()=>localStorage.clear()); }); await h.load();

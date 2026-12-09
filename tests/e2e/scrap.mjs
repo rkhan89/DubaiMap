@@ -54,7 +54,7 @@ export default async function scrap(h){
     await h.sleep(1700);
     if (await h.js(()=>!!document.querySelector('.tapein'))) throw new Error('overlay stuck');
     const t = await h.js(()=>document.querySelector('#toast').innerText);
-    if (!/Taped into .*Vol/.test(t)) throw new Error('toast: '+t);
+    if (!/Taped into (January|February|March|April|May|June|July|August|September|October|November|December)/.test(t)) throw new Error('toast: '+t);
     // the toast offers the page, so the strip doesn't say it again
     if (!(await h.js(()=>document.querySelector('#memStrip').hidden))) throw new Error('strip shown next to the toast');
     if (await h.js(()=>!!document.querySelector('#points, .points-toast'))) throw new Error('points bar still in the page');

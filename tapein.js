@@ -21,6 +21,8 @@ export function tapeIn(entry, done){
   const cat = catById(v ? M.primaryCat(v) : 'coffee') || CATEGORIES[0];
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const light = ['#f2cfb4','#fdae7e','#e5a93c'].includes(b.tint);
+  // the month it lands in: "Taped into December"
+  const month = new Date((entry.date || new Date().toISOString().slice(0, 10)) + 'T00:00:00').toLocaleDateString('en-GB', { month:'long' });
   const wrap = document.createElement('div');
   wrap.className = 'tapein' + (reduce ? ' calm' : '');
   wrap.setAttribute('role', 'status');
@@ -29,7 +31,7 @@ export function tapeIn(entry, done){
       <div class="ti-page"><span class="ti-img">${ph ? `<img src="${esc(S.photoURL(ph))}" alt="">` : `<span class="ti-stamp" style="--c:${cat.color}">${iconSvg(cat.id, cat.color)}</span>`}</span>
         <b class="ti-name">${esc(v ? v.name : APP.name)}</b><span class="ti-date">${esc(fmtDate(entry.date,{day:'numeric', month:'short'}))}</span>
         <span class="ti-tape a"></span><span class="ti-tape b"></span></div>
-    </div><p class="ti-caption">Taped into ${esc(b.title)}</p>`;
+    </div><p class="ti-caption">Taped into ${esc(month)}</p>`;
   document.body.appendChild(wrap);
   let over = false;
   const finish = ()=>{
@@ -37,7 +39,7 @@ export function tapeIn(entry, done){
     wrap.classList.add('out');
     setTimeout(()=>wrap.remove(), 220);
     const more = home.others ? ` and ${home.others} more` : '';
-    toast(`Taped into ${b.title}${more}`, 'Open page', ()=>go.bookPage && go.bookPage(b.id, pageId(b.id, entry.id)), 4500);
+    toast(`Taped into ${month}${more ? ` • ${b.title}${more}` : ''}`, 'Open page', ()=>go.bookPage && go.bookPage(b.id, pageId(b.id, entry.id)), 4500);
     // a first visit in a district (or a milestone) unlocks its sticker: recorded now, with the date
     try{ unlockedNow(); }catch(_){}
     if (done) setTimeout(done, 400);

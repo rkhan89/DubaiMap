@@ -4,7 +4,7 @@
 import { BADGES, badgeStatus, stickerHTML } from './badges.js';
 import { postageHTML, rateScope, placeRatingFor, venueOfPage, peopleOf, coverHTML as paperCover, coverLook, PAPERS, hydrateSpreadMap } from './paper.js';
 import { mountBook, barHTML, preloadBook } from './bookview.js';
-import { moments } from './feel.js';
+import { moments, reduceMotion, buzz } from './feel.js';
 import { decorate } from './decorate.js';
 import { shareSheet } from './sharesheet.js';
 import { decoLayerHTML } from './deco.js';
@@ -432,7 +432,7 @@ function openPages(bookId, opts){
         ${pgs.length ? barHTML() : ''}`;
       el.querySelector('#bkMenu').onclick = ()=>bookMenu(b);
       // a month: its first page
-      el.querySelectorAll('[data-month]').forEach(x=>x.onclick = ()=>{ const k = pgs.findIndex(p=>monthKey(p.date)===x.dataset.month); if (k >= 0 && view) view.turnTo(k); });
+      el.querySelectorAll('[data-month]').forEach(x=>x.onclick = ()=>{ const k = pgs.findIndex(p=>monthKey(p.date)===x.dataset.month); if (k >= 0 && view) view.riffle(k); });
       el.querySelector('#bkShare').onclick = ()=>{ const pg = view && pgs[view.index]; shareSheet(pg && pg.spread ? { book:b, spread:pg.spread, side:pg.side } : pg && pg.entry ? { book:b, pg, n:view.index+1 } : { book:b, html:coverHTML(b, pgs.length) }); };
       const stage = el.querySelector('#kbStage'), wand = el.querySelector('#kbWand') || document.createElement('button');
       const count = el.querySelector('.kb-count'), react = el.querySelector('#kbReact'), addPh = el.querySelector('#kbAddPhoto');
@@ -470,7 +470,8 @@ function openPages(bookId, opts){
       el.querySelector('[data-kb="next"]').onclick = ()=>view.next();
       react.onclick = ()=>{ const e = pgs[view.index] && pgs[view.index].entry; if (!e) return;
         if (e.userId === S.me().id) return reactionsSheet(e);
-        const on = S.toggleReaction(e.id, 'love'); haptic(on ? 'tap' : 'tick'); paintBar(pgs[view.index]); view.refill(view.index); };
+        const on = S.toggleReaction(e.id, 'love'); haptic(on ? 'tap' : 'tick'); paintBar(pgs[view.index]); view.refill(view.index);
+        if (on){ const st = view.pageEl(view.index)?.querySelector('.vp-love'); if (st) st.classList.add('stamp-in'); } };
       addPh.onclick = ()=>{ const e = pgs[view.index] && pgs[view.index].entry; if (e) addYourPhoto(e, ()=>paint(view.index)); };
       wand.onclick = ()=>{ const pg = pgs[view.index]; if (pg && (pg.entry || (pg.spread && !pg.spread.local))) decorate({ book:b, pg, n:view.index+1, after:()=>paint(view.index) }); };
     };
@@ -478,7 +479,7 @@ function openPages(bookId, opts){
     const act = (e)=>{
       const t = e.target;
       const heart = t.closest('[data-heart]'); if (heart){ e.stopPropagation(); const on = S.toggleBookmark(heart.dataset.heart); heart.innerHTML = icon(on?'bookmark':'bookmark_border','',on); toast(on?'Bookmarked':'Bookmark removed'); return; }
-      const ph = t.closest('[data-photo]'); if (ph){ const spEl = ph.closest('[data-spread]'), sp = spEl && pgs.find(p=>p.spread && p.spread.id===spEl.dataset.spread); const ids = sp ? sp.spread.photos.map(p=>p.id) : photoIdsOf(pgs, ph.dataset.photo); go.viewer(ids, ids.indexOf(ph.dataset.photo)); return; }
+      const ph = t.closest('[data-photo]'); if (ph){ const spEl = ph.closest('[data-spread]'), sp = spEl && pgs.find(p=>p.spread && p.spread.id===spEl.dataset.spread); const ids = sp ? sp.spread.photos.map(p=>p.id) : photoIdsOf(pgs, ph.dataset.photo); go.viewer(ids, ids.indexOf(ph.dataset.photo), ph.querySelector('img')); return; }
       const rt = t.closest('[data-rate]'); if (rt){ rateSheet(rt.dataset.rate, ()=>paint(view && view.index)); return; }
       const rs = t.closest('[data-raters]'); if (rs){ const en = S.entry(rs.dataset.raters); if (en) ratersSheet(en, rateScope(b)); return; }
       const ap = t.closest('[data-addplace]'); if (ap){ go.log({ venueId:ap.dataset.addplace, ...(b.kind==='crew'?{ who:[b.crewId] }:{}) }); return; }
@@ -593,10 +594,12 @@ function bookFilters(b, current, apply){
 /* =========================================================
    20. PHOTO VIEWER
    ========================================================= */
-function viewer(ids, index){
+// from: the photo on the page you tapped; it lifts out of the page to full width (reduced motion: the usual slide)
+function viewer(ids, index, from){
   ids=ids.filter(id=>S.photo(id)); if (!ids.length) return;
   let i=Math.max(0, Math.min(index||0, ids.length-1));
-  openScreen(el=>{ el.classList.add('cover');
+  const lift = !!(from && from.isConnected && !reduceMotion());
+  openScreen(el=>{ el.classList.add('cover'); if (lift) el.classList.add('lift-in');
     const paint=()=>{
       const p=S.photo(ids[i]); if (!p){ back(); return; }
       const me=S.me(), mine=p.userId===me.id, v=S.venue(p.venueId), u=S.user(p.userId);
@@ -644,15 +647,36 @@ function viewer(ids, index){
           body.querySelector('[data-x="y"]').onclick=async()=>{ await S.deletePhoto(p.id); back(); ids.splice(i,1); toast('Photo deleted'); if (!ids.length) setTimeout(()=>back(),300); else { i=Math.min(i,ids.length-1); setTimeout(paint,300); } };
         });
       };
-      // swipe between photos
+      // swipe between photos; swipe down (from the top of the screen) puts it back
       const img=el.querySelector('#vImg'); let x0=null;
       img.addEventListener('pointerdown', e=>{ x0=e.clientX; });
       img.addEventListener('pointerup', e=>{ if (x0===null) return; const dx=e.clientX-x0; x0=null; if (Math.abs(dx)>50){ i = (i + (dx<0?1:-1) + ids.length) % ids.length; paint(); } });
+      let t0=null; const body=el.querySelector('.screen-body');
+      img.addEventListener('touchstart', e=>{ const t=e.touches[0]; t0 = (body ? body.scrollTop : el.scrollTop) <= 0 && e.touches.length===1 ? { x:t.clientX, y:t.clientY } : null; }, { passive:true });
+      img.addEventListener('touchend', e=>{ if (!t0) return; const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y; t0=null; if (dy > 90 && Math.abs(dx) < 60) back(); }, { passive:true });
     };
     const key=e=>{ if (!el.isConnected){ document.removeEventListener('keydown', key); return; } if (e.key==='ArrowRight'){ i=(i+1)%ids.length; paint(); } if (e.key==='ArrowLeft'){ i=(i-1+ids.length)%ids.length; paint(); } };
     document.addEventListener('keydown', key);
     paint();
-  }, {cls:'viewer'});
+    if (lift) liftInto(from, el.querySelector('#vImg img'));
+  }, {cls:'viewer', instant:lift});
+}
+// the shared-element lift: a copy of the page's photo grows from where it sat to where the viewer shows it
+function liftInto(src, dst){
+  const a = src.getBoundingClientRect();
+  if (!dst || !a.width){ return; }
+  dst.classList.add('lift-hide');
+  requestAnimationFrame(()=>{
+    const b = dst.getBoundingClientRect();
+    if (!b.width){ dst.classList.remove('lift-hide'); return; }
+    const g = document.createElement('img'); g.src = src.currentSrc || src.src; g.alt = ''; g.className = 'lift-ghost';
+    Object.assign(g.style, { left:b.left+'px', top:b.top+'px', width:b.width+'px', height:b.height+'px' });
+    document.body.appendChild(g); buzz('light');
+    const anim = g.animate([{ transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width},${a.height/b.height})`, borderRadius:'2px' }, { transform:'none', borderRadius:'14px' }],
+      { duration:340, easing:'cubic-bezier(.2,.9,.3,1)' });
+    const done = ()=>{ dst.classList.remove('lift-hide'); g.remove(); };
+    anim.onfinish = done; anim.oncancel = done; setTimeout(done, 700);
+  });
 }
 go.viewer = viewer;
 

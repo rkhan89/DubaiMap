@@ -22,7 +22,7 @@ const NEAR = 3;   // pages filled in either side of the open one
 //   openTo (the page the cover swings open onto; the first page if not given), onPage(i), onAction(el, event) }
 export function mountBook(stage, o){
   const pages = o.pages, total = pages.length;
-  let pf = null, cur = -1, destroyed = false, scale = 1;
+  let pf = null, cur = -1, destroyed = false, scale = 1, riffling = false;
   // our own buttons turn pages: the library's "no flip on tap" setting would also block its own turn back (it
   // starts from the left edge, which isn't a corner on a single page), so lift it for the call
   const byButton = fn=>{ const s = pf.getSettings(); s.disableFlipByClick = false; try{ fn(); } finally{ s.disableFlipByClick = true; } };
@@ -77,7 +77,7 @@ export function mountBook(stage, o){
     const was = cur; cur = toPage(li);
     near(Math.max(0, Math.min(total-1, cur)));
     pageLeaves.forEach((l, k)=>{ const pg = l.querySelector('.kb-page'); if (pg) pg.classList.toggle('open', k===cur); });
-    if (!quiet && was !== cur) moments.pageTurn();
+    if (!quiet && !riffling && was !== cur) moments.pageTurn();
     announce();
   };
 
@@ -114,10 +114,27 @@ export function mountBook(stage, o){
       if (pf){ if (quiet) { pf.turnToPage(li); settle(li, true); } else byButton(()=>pf.flip(li)); }
       else if (fadeShow) fadeShow(li);
     },
+    // a jump (the month strip): the last few pages before it flip past quickly, with one tick at the end
+    riffle(i){
+      const to = Math.max(0, Math.min(leaves.length-1, i+1)), from = cur + 1, dist = to - from;
+      if (!pf || reduceMotion() || riffling || Math.abs(dist) < 2) return api.turnTo(i);
+      const steps = Math.min(Math.abs(dist), 4), dir = Math.sign(dist), s = pf.getSettings(), was = s.flippingTime;
+      riffling = true;
+      const start = to - dir*steps;
+      if (start !== from){ pf.turnToPage(start); settle(start, true); }
+      s.flippingTime = 170;
+      let n = steps;
+      const one = ()=>{
+        if (destroyed){ riffling = false; return; }
+        if (n-- <= 0){ s.flippingTime = was; riffling = false; moments.pageTurn(); announce(); return; }
+        byButton(()=>dir > 0 ? pf.flipNext() : pf.flipPrev()); setTimeout(one, 200);
+      };
+      one();
+    },
     next(){ if (pf) byButton(()=>pf.flipNext()); else if (fadeShow) fadeShow(fadeAt+1); },
     prev(){ if (pf) byButton(()=>pf.flipPrev()); else if (fadeShow) fadeShow(fadeAt-1); },
     pageEl(i){ fill(i); return pageLeaves[i] && pageLeaves[i].querySelector('.kb-page'); },
-    refill(i){ const el = pageLeaves[i]; if (!el) return; delete el.dataset.filled; fill(i); hydrateMaps(el); },   // after a reaction: just this page
+    refill(i){ const el = pageLeaves[i]; if (!el) return; delete el.dataset.filled; fill(i); hydrateMaps(el); const pg = el.querySelector('.kb-page'); if (pg) pg.classList.toggle('open', i===cur); },   // after a reaction: just this page
     lock(on){ stage.classList.toggle('kb-locked', !!on); },
     destroy(){ destroyed = true; try{ pf && pf.destroy(); }catch(_){} pf = null; removeEventListener('resize', onResize); },
   };
