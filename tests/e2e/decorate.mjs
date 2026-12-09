@@ -12,8 +12,8 @@ export default async function decorate(h){
     await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); S.entries({ kind:'visit' }).filter(e=>e.userId===S.me().id).forEach(e=>S.updateEntry(e.id, { private:true, crewIds:[] })); S.flush(); go.book(S.shelf().everything.id); });
     for (let k = 0; k < 40 && !(await h.js(()=>/Page 1/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
     await h.click(top('#kbWand')); await h.sleep(900);
-    const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { decorate:s.classList.contains('decorate'), tabs:[...s.querySelectorAll('.dc-tabs [data-tab]')].map(x=>x.textContent), items:s.querySelectorAll('.dc-item').length, tapes:s.querySelectorAll('.dc-tape').length }; });
-    expect(r.decorate && r.tabs.join() === 'Starter,Milestones,Critters,Districts,Layout' && r.items === 13 && r.tapes === 8, JSON.stringify(r));
+    const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { decorate:s.classList.contains('decorate'), tabs:s.querySelectorAll('.dc-tabs [data-tab]').length, items:s.querySelectorAll('.dc-item').length, starter:s.querySelectorAll('.dc-item[data-key^="starter:"]').length, tapes:s.querySelectorAll('.dc-tape').length }; });
+    expect(r.decorate && r.tabs === 0 && r.starter === 13 && r.items >= 13 && r.tapes === 8, JSON.stringify(r));
     await h.shot('dc-open');
   });
   await step('tap a sticker: it lands in the middle of the page', async ()=>{
@@ -72,11 +72,14 @@ export default async function decorate(h){
     await h.js(()=>document.querySelector('.sheet.in [data-m="del"]').click()); await h.sleep(500);
     expect(await mine() === 11, 'after delete '+await mine());
   });
-  await step('milestones, critters and districts show locked ones with a hint', async ()=>{
-    for (const t of ['milestones','critters','districts']){ await h.click(top(`.dc-tabs [data-tab="${t}"]`)); await h.sleep(300); }
-    const r = await h.js(()=>({ locked:document.querySelectorAll('#screens .screen.in:last-of-type .dc-item.locked em').length, open:document.querySelectorAll('#screens .screen.in:last-of-type .dc-item:not(.locked)').length }));
-    expect(r.locked > 0, JSON.stringify(r));
-    await h.shot('dc-districts');
+  await step('one tray: only the stickers you have, no counters; Note and photos behind a button', async ()=>{
+    const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { locked:s.querySelectorAll('.dc-item.locked').length, head:s.querySelector('.dc-tray-head').innerText }; });
+    expect(r.locked === 0 && !/\d+\s*\/\s*\d+|\d+ of \d+/.test(r.head), JSON.stringify(r));
+    await h.click(top('#dcSwitch')); await h.sleep(300);
+    expect(await h.js(()=>!!document.querySelector('#screens .screen.in:last-of-type #dcNote')), 'no page note');
+    await h.shot('dc-note');
+    await h.click(top('#dcSwitch')); await h.sleep(300);
+    expect(await h.js(()=>document.querySelectorAll('#screens .screen.in:last-of-type .dc-item').length >= 13), 'stickers not back');
   });
   await step('Done saves; the book page shows the same layer', async ()=>{
     await h.click(top('#dcDone')); await h.sleep(1200);

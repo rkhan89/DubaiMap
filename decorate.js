@@ -16,8 +16,8 @@ import { trayItems, unlockedNow, stickerArt, TAPES, tapeRollHTML, myDistricts } 
 import { moments, reduceMotion } from './feel.js';
 
 const UNDO_MAX = 20, LONG_MS = 480, MOVE_PX = 6;
-const TABS = [['starter','Starter'],['milestones','Milestones'],['critters','Critters'],['districts','Districts'],['layout','Layout']];
-const SPREAD_TABS = TABS.filter(t=>t[0]!=='layout');
+// one tray: every sticker you have, tape first; the page's note and photo order behind "Note and photos"
+const SOURCES = ['starter','milestones','critters','districts'];
 
 // o: { book, pg (the page, from pages.js: a visit's page, or one side of a monthly spread), n (its page number), after() }
 export function decorate(o){
@@ -28,8 +28,8 @@ export function decorate(o){
   const all = S.decorationsOn(pageType, pageId);
   let mine = all.filter(d=>d.userId===me.id).map(d=>({ ...d }));
   const others = all.filter(d=>d.userId!==me.id);
-  const cfg = { layout:'scrapbook', ...(pg.cfg||{}) }; let order = pg.photos.map(p=>p.id), cfgDirty = false;
-  let tab = 'starter', tape = null, mineOnly = false, undo = [], redo = [], saveT = null, unlocked = unlockedNow();
+  const cfg = { layout:'hero', ...(pg.cfg||{}) }; let order = pg.photos.map(p=>p.id), cfgDirty = false;
+  let tab = 'stickers', tape = null, mineOnly = false, undo = [], redo = [], saveT = null, unlocked = unlockedNow();
   const shared = sp ? true : !e.private && (b.kind === 'crew' || (e.crewIds||[]).length > 0);
   let saveNow = ()=>{};
 
@@ -43,7 +43,6 @@ export function decorate(o){
       </header>
       <div class="dc-stage" id="dcStage"><div class="dc-page" id="dcPage"><div class="kb-scale" id="dcScale"></div></div></div>
       <section class="dc-tray" aria-label="Stickers">
-        <div class="dc-tabs" role="tablist">${(sp ? SPREAD_TABS : TABS).map(([v,l])=>`<button role="tab" data-tab="${v}" aria-selected="${v===tab}" class="${v===tab?'on':''}">${l}</button>`).join('')}</div>
         <div class="dc-tray-body" id="dcBody"></div>
       </section>`;
     const stage = el.querySelector('#dcStage'), pageBox = el.querySelector('#dcPage'), scaleBox = el.querySelector('#dcScale'), body = el.querySelector('#dcBody');
@@ -81,29 +80,30 @@ export function decorate(o){
     const settle = (id)=>{ if (reduceMotion()) return; const n = layer.querySelector(`[data-deco="${CSS.escape(id)}"]`); if (n){ n.classList.add('settle'); setTimeout(()=>n.classList.remove('settle'), 420); } };
     // ---- the tray ----
     const paintTray = ()=>{
-      el.querySelectorAll('.dc-tabs [data-tab]').forEach(t=>{ const on = t.dataset.tab===tab; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
       const mineToggle = others.length ? `<label class="dc-mine"><input type="checkbox" id="dcMine" ${mineOnly?'checked':''}> Mine only</label>` : '';
+      const switcher = sp ? '' : `<button class="btn btn-ghost btn-sm" id="dcSwitch">${tab==='layout' ? icon('auto_awesome')+'Stickers' : icon('edit_note')+'Note and photos'}</button>`;
       if (tab === 'layout'){
-        body.innerHTML = `${pg.photos.length ? `<div class="eyebrow">Photos</div>${seg('dclayout', [['scrapbook','Scrapbook','auto_awesome_mosaic'],['grid','Grid','grid_view'],['hero','Hero','photo_size_select_large']], cfg.layout).replace('class="seg"','class="seg mt8"')}` : ''}
+        body.innerHTML = `<div class="dc-tray-head">${mineToggle}<span class="grow"></span>${switcher}</div>
+          ${pg.photos.length ? `<div class="eyebrow">Photos</div>${seg('dclayout', [['hero','Big and small','photo_size_select_large'],['grid','Grid','grid_view']], cfg.layout==='grid' ? 'grid' : 'hero').replace('class="seg"','class="seg mt8"')}` : ''}
           ${pg.photos.length > 1 ? `<div class="eyebrow mt16">Photo order</div><div class="dc-order mt8">${order.map((id,i)=>{ const p = pg.photos.find(x=>x.id===id); return `<span class="dc-ord"><img src="${esc(S.photoURL(p))}" alt=""><button class="icon-btn" data-mv="${i}" data-d="-1" ${i?'':'disabled'} aria-label="Move earlier">${icon('chevron_left')}</button><button class="icon-btn" data-mv="${i}" data-d="1" ${i<order.length-1?'':'disabled'} aria-label="Move later">${icon('chevron_right')}</button></span>`; }).join('')}</div>` : ''}
           <label class="eyebrow mt16" for="dcNote" style="display:block">Page note</label>
-          <textarea class="input mt8" id="dcNote" maxlength="160" placeholder="What made this visit…">${esc(cfg.note||'')}</textarea>${mineToggle}`;
+          <textarea class="input mt8" id="dcNote" maxlength="160" placeholder="What made this visit…">${esc(cfg.note||'')}</textarea>`;
         bindSeg(body, 'dclayout', v=>{ cfg.layout = v; cfgDirty = true; paintPage(); autosave(); });
         body.querySelectorAll('[data-mv]').forEach(x=>x.onclick=()=>{ const i = +x.dataset.mv, j = i + (+x.dataset.d); [order[i], order[j]] = [order[j], order[i]]; cfgDirty = true; paintPage(); paintTray(); autosave(); });
         const note = body.querySelector('#dcNote'); note.oninput = ()=>{ cfg.note = note.value; cfgDirty = true; clearTimeout(note._t); note._t = setTimeout(()=>{ paintPage(); autosave(); }, 400); };
       } else {
-        const items = trayItems(tab, unlocked), dates = tab==='districts' ? myDistricts() : null;
-        const n = items.filter(x=>!x.locked).length;
-        body.innerHTML = `<div class="dc-tray-head"><span class="mono muted small">${tab==='starter' ? 'Everyone has these' : `${n} of ${items.length}`}</span>${mineToggle}<span class="mono muted small">${mine.length}/${S.DECO_MAX} on this page</span></div>
-          ${tab==='starter' ? `<div class="dc-tapes" role="group" aria-label="Tape">${TAPES.map(([v,l])=>`<button class="dc-tape${tape===v?' on':''}" data-tape="${v}" aria-pressed="${tape===v}" aria-label="${esc(l)} tape">${tapeRollHTML(v)}</button>`).join('')}</div>
-            ${tape ? `<p class="dc-hint">${icon('gesture')}Drag across the page to lay tape</p>` : ''}` : ''}
-          <div class="dc-grid">${items.map(x=>`<button class="dc-item${x.locked?' locked':''}" data-key="${esc(x.key)}" aria-label="${esc(x.label)}${x.locked?', locked: '+esc(x.hint):''}">${stickerArt(x.key, { locked:x.locked, date:dates && dates.get(x.key.slice(9)) })}${x.locked?`<em>${esc(x.hint)}</em>`:''}</button>`).join('')}</div>`;
+        // the stickers you have (locked ones stay out of the way: you find them by going out)
+        const items = SOURCES.flatMap(t=>trayItems(t, unlocked)).filter(x=>!x.locked), dates = myDistricts();
+        body.innerHTML = `<div class="dc-tray-head">${mineToggle}<span class="grow"></span>${switcher}</div>
+          <div class="dc-tapes" role="group" aria-label="Tape">${TAPES.map(([v,l])=>`<button class="dc-tape${tape===v?' on':''}" data-tape="${v}" aria-pressed="${tape===v}" aria-label="${esc(l)} tape">${tapeRollHTML(v)}</button>`).join('')}</div>
+            ${tape ? `<p class="dc-hint">${icon('gesture')}Drag across the page to lay tape</p>` : ''}
+          <div class="dc-grid">${items.map(x=>`<button class="dc-item" data-key="${esc(x.key)}" aria-label="${esc(x.label)}">${stickerArt(x.key, { date:x.key.startsWith('district:') ? dates.get(x.key.slice(9)) : undefined })}</button>`).join('')}</div>`;
         body.querySelectorAll('[data-tape]').forEach(x=>x.onclick=()=>{ tape = tape===x.dataset.tape ? null : x.dataset.tape; paintTray(); });
         bindTrayDrag();
       }
       const mt = body.querySelector('#dcMine'); if (mt) mt.onchange = ()=>{ mineOnly = mt.checked; paintLayer(); };
+      const sw = body.querySelector('#dcSwitch'); if (sw) sw.onclick = ()=>{ tab = tab==='layout' ? 'stickers' : 'layout'; tape = null; paintTray(); };
     };
-    el.querySelectorAll('.dc-tabs [data-tab]').forEach(t=>t.onclick=()=>{ tab = t.dataset.tab; if (tab!=='starter') tape = null; paintTray(); });
     // tap a sticker to drop it in the middle; drag it up onto the page to place it there
     const bindTrayDrag = ()=>{
       body.querySelectorAll('.dc-item').forEach(item=>{

@@ -47,7 +47,7 @@ export default async function icons(h){
   await step('shelf', async ()=>{ await close(); await h.click('[data-tab="shelf"]'); await h.sleep(900); });
   await step('book', async ()=>{ await h.js(()=>document.querySelector('#screens .screen.in:last-of-type .shelf-book.big')?.click()); await h.sleep(1500); });
   await step('decorate', async ()=>{ await h.js(()=>document.querySelector('#screens .screen.in:last-of-type #kbWand')?.click()); await h.sleep(900);
-    for (const t of ['milestones','critters','districts','layout']){ await h.js(t=>document.querySelector(`.dc-tabs [data-tab="${t}"]`)?.click(), t); await h.sleep(300); await collect('decorate '+t); } });
+    await collect('decorate stickers'); await h.js(()=>document.querySelector('#dcSwitch')?.click()); await h.sleep(300); await collect('decorate note'); });
   await step('profile', async ()=>{ await close(); await go('profile', ids.me); await h.sleep(800); });
   await step('settings', async ()=>{ await close(); await go('settings'); await h.sleep(800); });
   await step('critters', async ()=>{ await close(); await go('critters'); await h.sleep(700); });
