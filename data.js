@@ -41,6 +41,22 @@ export function fmtDate(iso, opts){
   return isNaN(d) ? iso : d.toLocaleDateString('en-GB', opts||{day:'numeric', month:'short', year:'numeric'});
 }
 export function fmtDay(iso){ return fmtDate(iso,{weekday:'long', day:'numeric', month:'long'}); }
+const PART = h => h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+// "Thursday night, 3 December" (the part of the day when the visit was logged on the day; the year when it isn't this one)
+export function dayWords(date, at, now){
+  const d = date ? new Date(date+'T00:00:00') : null; if (!d || isNaN(d)) return '';
+  const t = at ? new Date(at) : null, sameDay = t && !isNaN(t) && t.getFullYear()===d.getFullYear() && t.getMonth()===d.getMonth() && t.getDate()===d.getDate();
+  const wd = d.toLocaleDateString('en-GB', { weekday:'long' }), dm = d.toLocaleDateString('en-GB', { day:'numeric', month:'long', ...(d.getFullYear()!==(now ? new Date(now) : new Date()).getFullYear() ? { year:'numeric' } : {}) });
+  return `${wd}${sameDay ? ' '+PART(t.getHours()) : ''}, ${dm}`;
+}
+// "Kabir, Noor and you"
+export function facesText(people, meId){
+  const others = people.filter(u=>u.id!==meId).map(u=>(u.name||'').split(' ')[0] || '@'+u.handle), you = people.some(u=>u.id===meId);
+  if (!others.length) return you ? 'Just you' : '';
+  const names = others.length > 3 ? [...others.slice(0, 2), `${others.length-2} more`] : others;
+  const all = you ? [...names, 'you'] : names;
+  return all.length === 1 ? all[0] : all.slice(0, -1).join(', ') + ' and ' + all[all.length-1];
+}
 export function monthKey(iso){ return (iso||'').slice(0,7); }
 export function fmtMonth(key){ const d=new Date(key+'-01T00:00:00'); return isNaN(d)?key:d.toLocaleDateString('en-GB',{month:'long', year:'numeric'}); }
 export function ago(ts){

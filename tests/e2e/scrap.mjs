@@ -59,9 +59,10 @@ export default async function scrap(h){
     if (!(await h.js(()=>document.querySelector('#memStrip').hidden))) throw new Error('strip shown next to the toast');
     if (await h.js(()=>!!document.querySelector('#points, .points-toast'))) throw new Error('points bar still in the page');
     await h.js(()=>[...document.querySelectorAll('#toast .toast-btn')].find(b=>/Open page/.test(b.textContent)).click()); await h.sleep(2400);
-    const r = await h.js(()=>{ const f=document.querySelector('.kb-page.open'); if (!f) return null; const b=f.getBoundingClientRect(); return { text:f.innerText, top:b.top, plain:f.classList.contains('layout-plain'), stamp:!!f.querySelector('.postage') }; });
+    const r = await h.js(()=>{ const f=document.querySelector('.kb-page.open'); if (!f) return null; const b=f.getBoundingClientRect(); return { text:f.innerText, top:b.top, plain:f.classList.contains('layout-plain'), drawn:!!f.querySelector('.vp-drawn [data-addphoto]') }; });
     if (!r) throw new Error('page not opened');
-    if (!/Knot Bakehouse/.test(r.text) || !/Cardamom knot/.test(r.text) || !r.plain || !r.stamp) throw new Error('page: '+JSON.stringify(r));
+    // no photo yet: the drawn card of the place's kind, with Add a photo on it (it's your visit)
+    if (!/Knot Bakehouse/.test(r.text) || !/Cardamom knot/.test(r.text) || !r.plain || !r.drawn) throw new Error('page: '+JSON.stringify(r));
     await h.shot('sc-page-plain');
     await close(); await settle();
   });

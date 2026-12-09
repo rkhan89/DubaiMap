@@ -1578,6 +1578,32 @@ body:has(#screens .screen.cover) .bottomnav{visibility:hidden;}
 .kb-wand[hidden]{display:none;}
 .kb-wand .ms{font-size:26px;}
 .kb-empty{margin:auto;max-width:420px;}
+/* ---------- a visit page (paper.js pageHTML): photos first, data last ---------- */
+.kb-page.vp{padding:16px 18px 12px 24px;}
+.vp .vp-photos{margin:2px -4px 0;min-height:0;}
+.vp .kb-checkin{top:12px;bottom:auto;left:22px;}
+.vp.layout-plain .kb-checkin{top:auto;bottom:196px;left:30px;}
+.vp .kb-ratestamp{top:26px;right:18px;}
+.vp.layout-plain .kb-ratestamp{top:34px;bottom:auto;right:26px;}
+.vp-drawn{flex:1;min-height:0;margin:8px 6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:#f6ecdb;border:2.5px solid #3b2717;border-radius:255px 18px 225px 18px/18px 225px 18px 255px;transform:rotate(-1.2deg);}
+.vp-drawn::after{content:"";position:absolute;inset:7px;border:1.5px dashed rgba(59,39,23,.35);border-radius:inherit;pointer-events:none;}
+.vp-drawn-ico{display:flex;width:112px;height:112px;}
+.vp-drawn-ico svg{width:100%;height:100%;}
+.vp-drawn-kind{font-family:var(--f-script);font-size:26px;line-height:1;color:#3b2717;}
+.vp-add{position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;padding:0 18px;border-radius:999px;background:#3b2717;color:#fff;font-weight:700;font-size:15px;}
+.vp-add .ms{font-size:20px;}
+.vp-text{flex:none;padding:10px 2px 30px;}
+.vp-line{margin:0 0 6px;font-family:var(--f-script);font-size:25px;line-height:1.04;color:#2d241c;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.vp .kb-note{margin:2px 6px 8px 2px;}
+.vp-name{font-family:var(--f-head);font-weight:900;font-size:21px;line-height:1.1;letter-spacing:-.01em;color:var(--ink-p);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;cursor:pointer;}
+.vp-when{font-size:13.5px;color:var(--ink-p2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.vp-faces{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;max-width:100%;text-align:left;font-size:13.5px;font-weight:600;color:var(--ink-p);}
+.vp-faces>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.vp-rx{position:absolute !important;left:22px;bottom:10px;display:flex;gap:6px;max-width:250px;}
+.vp-rxb{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #e2d8c8;font-size:12px;font-weight:700;color:#3b2717;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.vp-rxb .ms{font-size:15px;color:#b3261e;}
+
 
 /* ---------- the paper page (a fixed 360 x 600 design canvas; paper.js) ---------- */
 .kb-page{--ink-p:#2b1d12;--ink-p2:#6b5c4c;--rust-p:#78431c;position:relative;width:360px;height:600px;overflow:hidden;color:var(--ink-p);

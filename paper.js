@@ -1,7 +1,7 @@
-// A scrapbook page on paper. Every visit is one page, built from the visit: the red ribbon, the date and the area in
-// mono, the postage-stamp kind with its postmark, the place, the meal and check-in chips, the photos as tilted
-// polaroids (or, with no photos, the stamp as the hero and a postcard of the map around the pin), the rating as an
-// ink rubber stamp, the crew and their ratings, a note on a torn strip, and the page number.
+// A scrapbook page on paper. Every visit is one page, built from the visit: the photos as taped polaroids (or, with no
+// photos, a drawn card of the place's kind), the rating as an ink rubber stamp, the note in handwriting, the place,
+// the date in words, the faces of who was there, the reactions, a note on a torn strip, and the page number.
+// A crew's month is a spread of two more pages: the month stamped big over a map of its pins, and its photos.
 //
 // Pages are laid out on a fixed design canvas (PAGE_W x PAGE_H) and scaled to fit the screen, so a page looks the
 // same on every phone, a sticker's position (0 to 1 on each axis) lands on the same spot, and an export renders
@@ -11,10 +11,9 @@ import * as S from './store.js';
 import * as M from './model.js';
 import * as MAP from './map.js';
 import * as RT from './ratings.js';
-import { CATEGORIES, MEALS, catById, iconSvg, esc, fmtDay, fmtRating, tilt, plural } from './data.js';
+import { CATEGORIES, catById, iconSvg, esc, fmtDay, fmtRating, tilt, plural, dayWords, facesText } from './data.js';
 import { avatarStack } from './avatar.js';
 import { icon } from './ui.js';
-import { ratersRowHTML } from './rate.js';
 import { develops } from './feel.js';
 import { decoLayerHTML } from './deco.js';
 
@@ -47,23 +46,19 @@ export function inkMarkHTML(label, date, id){
   return `<span class="ink-mark kb-checkin" style="--r:${(8 + tilt('ck'+id, 6)).toFixed(1)}deg">${esc(label)}${day?` • ${esc(day)}`:''}</span>`;
 }
 /* ---------- the photos, by layout ----------
-   Scrapbook: up to three tilted polaroids overlapping. Grid: up to four, square. Hero: one big, three small.
-   Photos beyond what fits show as "+N" (the viewer has them all). */
+   Hero (the default): the best photo big and taped, up to three more small down the right. Grid: up to four, square.
+   Photos beyond what fits show as "+N" (the viewer has them all). Pages saved with the old overlapping "scrapbook"
+   layout show as hero. */
 const SLOTS = {
-  scrapbook: [
-    [{ x:50, y:50, h:96 }],
-    [{ x:30, y:38, h:74 }, { x:70, y:62, h:74 }],
-    [{ x:28, y:30, h:60 }, { x:72, y:44, h:60 }, { x:40, y:73, h:56 }],
-  ],
   grid: [[{ x:50, y:50, h:94 }], [{ x:27, y:50, h:62 }, { x:73, y:50, h:62 }],
     [{ x:27, y:26, h:49 }, { x:73, y:26, h:49 }, { x:50, y:75, h:49 }],
     [{ x:27, y:26, h:49 }, { x:73, y:26, h:49 }, { x:27, y:75, h:49 }, { x:73, y:75, h:49 }]],
-  hero: [[{ x:50, y:50, h:96 }], [{ x:50, y:38, h:72 }, { x:50, y:86, h:26, small:1 }],
-    [{ x:50, y:38, h:72 }, { x:36, y:86, h:26, small:1 }, { x:64, y:86, h:26, small:1 }],
-    [{ x:50, y:38, h:72 }, { x:24, y:86, h:26, small:1 }, { x:50, y:86, h:26, small:1 }, { x:76, y:86, h:26, small:1 }]],
+  hero: [[{ x:50, y:50, h:96 }], [{ x:42, y:47, h:90 }, { x:81, y:74, h:40, small:1 }],
+    [{ x:40, y:46, h:88 }, { x:82, y:30, h:36, small:1 }, { x:80, y:75, h:36, small:1 }],
+    [{ x:38, y:46, h:86 }, { x:83, y:18, h:30, small:1 }, { x:81, y:50, h:30, small:1 }, { x:83, y:82, h:30, small:1 }]],
 };
 function photosHTML(pg, layout){
-  const max = layout==='grid' ? 4 : layout==='hero' ? 4 : 3;
+  const max = 4;
   const shown = pg.photos.slice(0, max), more = pg.photos.length - shown.length;
   const slots = SLOTS[layout][shown.length-1];
   const me = S.me();
@@ -79,37 +74,44 @@ function photosHTML(pg, layout){
   }).join('') + (more > 0 ? `<button class="kb-more" data-photo="${esc(pg.photos[max].id)}" aria-label="${more} more photos">+${more}</button>` : '');
 }
 
-/* ---------- a page ---------- */
-// ctx: { book, n (page number), total, paper }
+/* ---------- a page ----------
+   Photos first, data last: the best photo big and taped with up to three more as small polaroids (no photo yet: a
+   drawn card of the place's kind, with "Add a photo" on it for the people who can), the note in handwriting, the
+   place, the date in words, and the faces of who was there (a tap shows their ratings and lines). The rating is
+   the logger's ink stamp; reactions sit on the foot of the page. No coordinates, area codes or crew averages. */
+// the hand-drawn card a page has before anyone adds a photo
+function drawnHTML(cat, e, live){
+  const c = catById(cat) || CATEGORIES[0], me = S.me();
+  const can = live && e && (e.userId===me.id || S.canRate(e));
+  return `<div class="vp-drawn"><span class="vp-drawn-ico">${iconSvg(c.id, c.color)}</span><span class="vp-drawn-kind">${esc(c.label)}</span>
+    ${can ? `<button class="vp-add" data-addphoto="${esc(e.id)}">${icon('add_a_photo')}Add a photo</button>` : ''}</div>`;
+}
+// the reactions on the foot of the page: "♥ 3", "Maya wants to go"
+function pageReactionsHTML(e){
+  if (!e || e.private || !S.socialOn()) return '';
+  const all = S.reactionsOn(e.id), loves = all.filter(r=>r.kind==='love').length, wants = all.filter(r=>r.kind==='want').map(r=>S.user(r.userId)).filter(Boolean);
+  if (!loves && !wants.length) return '';
+  const wantText = wants.length === 1 ? `${(wants[0].name||'').split(' ')[0] || '@'+wants[0].handle} wants to go` : `${wants.length} want to go`;
+  return `<div class="vp-rx">${loves ? `<span class="vp-rxb" role="img" aria-label="${plural(loves, 'love')}">${icon('favorite', '', true)}${loves}</span>` : ''}${wants.length ? `<span class="vp-rxb">${icon('bookmark_add', '', true)}${esc(wantText)}</span>` : ''}</div>`;
+}
+// ctx: { book, n (page number), total, paper, live (in the book: buttons that do things) }
 export function pageHTML(pg, ctx){
-  const b = ctx.book, me = S.me(), e = pg.entry, v = venueOfPage(pg), z = MAP.zoneById(v?.zone);
-  const cfg = pg.cfg || {}, layout = pg.photos.length ? (['scrapbook','grid','hero'].includes(cfg.layout) ? cfg.layout : 'scrapbook') : 'plain';
-  const cat = v ? M.primaryCat(v) : 'coffee', by = e && e.userId!==me.id ? S.user(e.userId) : null;
-  const meals = e ? (e.meals||[]).map(id=>MEALS.find(m=>m.id===id)).filter(Boolean) : [];
-  const fromCrews = b.kind==='tagged' && e ? S.crewsOf(e).map(c=>c.name) : [];
-  const geo = `${(z?z.label:APP.city).toUpperCase()}${z?` • ${z.lat.toFixed(4)}° N, ${z.lng.toFixed(4)}° E`:''}`;
-  const rating = e && e.rating;
-  const foot = e ? ratersRowHTML(e, rateScope(b), { nudge:false }) : `${avatarStack(peopleOf(pg), 26, 5)}<span class="hand">Just you</span>`;
-  return `<article class="kb-page paper-${esc(ctx.paper||'plain')} layout-${layout}" data-page-id="${esc(pg.id)}" ${e?`data-entry="${esc(e.id)}"`:''} aria-label="Page ${ctx.n}: ${esc(v?.name||'A day out')}, ${esc(fmtDay(pg.date))}">
-    <span class="kb-ribbon" aria-hidden="true"></span>
-    <header class="kb-head"><span class="kb-date">${esc(fmtDay(pg.date))}</span><span class="kb-geo">${esc(geo)}</span></header>
-    <div class="kb-place">
-      ${layout==='plain' ? '' : `<span class="kb-stamp">${postageHTML(cat, pg.date, 62)}</span>`}
-      <div class="kb-pl-main">
-        <h3 class="kb-name" ${v?`data-venue="${esc(v.id)}"`:''}>${esc(v?.name||'A day out')}</h3>
-        <div class="kb-kind">${esc(catById(cat)?.label||'')}${e&&by?` • logged by ${esc(by.name||by.handle)}`:''}${fromCrews.length?` • from ${esc(fromCrews.join(', '))}`:''}</div>
-        <div class="kb-chips">${meals.map(m=>`<span class="tag soft">${icon(m.icon)}${esc(m.label)}</span>`).join('')}${e&&e.private?`<span class="tag dark">${icon('lock','',true)}Only you</span>`:''}${e&&e.checkin?`<span class="tag green">${icon('where_to_vote')}Checked in</span>`:''}</div>
-      </div>
-    </div>
-    ${layout==='plain'
-      ? `<div class="kb-postcard"><span class="kb-pc-map"><canvas class="kb-map" ${v?`data-map-venue="${esc(v.id)}"`:''} aria-label="Map around ${esc(v?.name||'the place')}"></canvas><span class="kb-pin" aria-hidden="true"></span></span>
-           <span class="kb-pc-stamp">${postageHTML(cat, pg.date, 104)}</span><span class="kb-pc-line">${esc(zoneLabel(v?.zone))}</span></div>`
-      : `<div class="kb-photos">${photosHTML(pg, layout)}</div>`}
-    ${rateStampHTML(rating, e ? e.id : pg.id)}
+  const me = S.me(), e = pg.entry, v = venueOfPage(pg), z = MAP.zoneById(v?.zone);
+  const cfg = pg.cfg || {}, layout = pg.photos.length ? (cfg.layout==='grid' ? 'grid' : 'hero') : 'plain';
+  const cat = v ? M.primaryCat(v) : 'coffee', people = peopleOf(pg);
+  const when = [dayWords(pg.date, e && e.createdAt), z ? z.label : ''].filter(Boolean).join(' • ');
+  return `<article class="kb-page vp paper-${esc(ctx.paper||'plain')} layout-${layout}" data-page-id="${esc(pg.id)}" ${e?`data-entry="${esc(e.id)}"`:''} aria-label="Page ${ctx.n}: ${esc(v?.name||'A day out')}, ${esc(fmtDay(pg.date))}">
+    ${layout==='plain' ? drawnHTML(cat, e, ctx.live) : `<div class="kb-photos vp-photos">${photosHTML(pg, layout)}</div>`}
+    ${rateStampHTML(e && e.rating, e ? e.id : pg.id)}
     ${e && e.checkin ? inkMarkHTML('Checked in', pg.date, e.id) : ''}
-    ${e && e.notes ? `<p class="kb-notes">“${esc(e.notes)}”</p>` : ''}
-    ${cfg.note ? `<div class="kb-note" style="--r:${tilt('n'+pg.id, 3).toFixed(2)}deg"><span class="tape"></span>${esc(cfg.note)}</div>` : ''}
-    <footer class="kb-foot">${foot}${e && S.canRate(e) ? `<button class="rp-add" data-rate="${esc(e.id)}">${icon('add')}${S.myRatingOn(e.id) || pg.photos.some(p=>p.userId===me.id) ? 'Edit yours' : 'Add yours'}</button><button class="rp-add" data-addplace="${esc(e.venueId)}">${icon('add_location_alt')}Log a new visit</button>` : ''}</footer>
+    <div class="vp-text">
+      ${e && e.notes ? `<p class="vp-line">“${esc(e.notes)}”</p>` : ''}
+      ${cfg.note ? `<div class="kb-note" style="--r:${tilt('n'+pg.id, 3).toFixed(2)}deg"><span class="tape"></span>${esc(cfg.note)}</div>` : ''}
+      <h3 class="vp-name" ${v?`data-venue="${esc(v.id)}"`:''}>${esc(v?.name||'A day out')}</h3>
+      <div class="vp-when">${esc(when)}</div>
+      ${people.length ? `<button class="vp-faces" ${e?`data-raters="${esc(e.id)}"`:''} aria-label="Who was there: ${esc(facesText(people, me.id))}">${avatarStack(people, 28, 5)}<span>${esc(facesText(people, me.id))}</span></button>` : ''}
+    </div>
+    ${pageReactionsHTML(e)}
     <span class="kb-num">p. ${ctx.n}</span>
     <div class="kb-deco" aria-hidden="true">${e ? decoLayerHTML(S.decorationsOn('visit', e.id), { meId:me.id }) : ''}</div>
   </article>`;
