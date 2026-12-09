@@ -875,6 +875,13 @@ export function resetPage(bookId, entryId){
 }
 // the book a new visit's page is taped into: the crew you're looking at if it's shared there,
 // else the first crew it's shared with, else your personal book. Plus how many other books.
+// the book an existing visit's page is in: your journal (Just me, or tagged), else the crew you're looking at, else
+// another crew book it's in. Search results, memories and "a year ago" open the page there.
+export function bookOfEntry(e){
+  const sh = shelf(); if (!sh || !e) return null;
+  const w = pagesWorld(), active = myCrew() && sh.crews.find(b=>b.crewId===myCrew().id);
+  return [sh.everything, active, ...sh.crews].find(b=>b && P.belongs(b, e, w)) || sh.everything;
+}
 export function homeBookFor(e){
   const bs = books(), active = myCrew();
   const crewIds = e && !e.private ? (e.crewIds||[]) : [];

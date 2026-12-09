@@ -85,10 +85,7 @@ function addHTML(q){
 }
 // the book a visit's page is in: yours for your visits, your Tagged book if you were tagged, else a crew book
 function bookFor(e){
-  const bs = S.books(), me = S.me()?.id;
-  if (e.userId === me) return bs.find(b=>b.kind === 'personal');
-  if ((e.taggedIds||[]).includes(me)) return bs.find(b=>b.kind === 'tagged') || bs.find(b=>b.kind === 'personal');
-  return bs.find(b=>b.kind === 'crew' && (e.crewIds||[]).includes(b.crewId)) || bs.find(b=>b.kind === 'crew') || bs.find(b=>b.kind === 'personal');
+  return S.bookOfEntry(e);
 }
 
 /* ---------- the bar ---------- */

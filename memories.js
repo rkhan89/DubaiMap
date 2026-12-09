@@ -23,10 +23,9 @@ export function onThisDay(ignoreDismissed){
   const names = m.withIds.map(S.user).filter(Boolean).map(u=>u.name||u.handle);
   return { ...m, venue:v, text:`you were at ${v.name}${names.length ? ' '+P.withText(names) : ''}` };
 }
-// the book and page a memory opens: your book for your visits, your Tagged book for the rest
+// the book and page a memory opens: the book its page is in (your journal, else its crew's book)
 export function openMemory(m){
-  const bs = S.books(), mine = m.entry.userId === S.me().id;
-  const b = bs.find(x=>x.kind===(mine ? 'personal' : 'tagged')) || bs.find(x=>x.kind==='personal');
+  const b = S.bookOfEntry(m.entry); if (!b) return;
   go.bookPage(b.id, P.pageId(b.id, m.entry.id));
 }
 // the newest page in the view you're on

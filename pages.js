@@ -27,9 +27,13 @@ function hasPhotosBy(w, userId, entryId){
 }
 // is this visit one of yours: logged, tagged in, or with your photos on it
 export const inEverything = (e, ownerId, w) => visit(e) && (e.userId === ownerId || (e.taggedIds||[]).includes(ownerId) || hasPhotosBy(w, ownerId, e.id));
+// is a visit in one of the crew books you can see? (the same rule as a crew book's, below)
+const inCrewBook = (e, w) => !e.private && Object.values(w.crews||{}).some(c=>c.memberIds.includes(e.userId) && ((e.crewIds||[]).length ? e.crewIds.includes(c.id) : true));
 export function belongs(book, e, w){
   if (!book || !visit(e)) return false;
-  if (book.kind === 'personal') return inEverything(e, book.ownerId, w);
+  // your journal: your visits that aren't in one of your crew books (Just me ones, or before any crew), and visits a
+  // friend tagged you on. A visit lives in one book, so it's never on two shelves at once.
+  if (book.kind === 'personal') return e.userId === book.ownerId ? !inCrewBook(e, w) : (e.taggedIds||[]).includes(book.ownerId);
   if (book.kind === 'kind') return inEverything(e, book.ownerId, w) && (((w.venue && w.venue(e.venueId)) || {}).categories||[]).includes(book.cat);
   if (book.kind === 'tagged') return e.userId !== book.ownerId && (e.taggedIds||[]).includes(book.ownerId);
   if (book.kind === 'crew'){
@@ -101,7 +105,9 @@ export function legacyPageRows(book, w){
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !cfg) return;
     const order = cfg.order || [];
     const firstAt = e => { const xs = (w.photos||[]).filter(p=>p.entryId===e.id).map(p=>order.indexOf(p.id)).filter(i=>i>=0); return xs.length ? Math.min(...xs) : 1e9; };
-    const cands = (w.entries||[]).filter(e=>e.date===day && belongs(book, e, w)).sort((a,b)=>firstAt(a)-firstAt(b) || (a.createdAt||0)-(b.createdAt||0));
+    // the old settings were saved against Everything (all your visits), so they map by that rule, not the journal's
+    const fits = e => book.kind === 'personal' ? inEverything(e, book.ownerId, w) : belongs(book, e, w);
+    const cands = (w.entries||[]).filter(e=>e.date===day && fits(e)).sort((a,b)=>firstAt(a)-firstAt(b) || (a.createdAt||0)-(b.createdAt||0));
     const e = cands[0]; if (!e) return;
     const id = pageId(book.id, e.id);
     if (have[id] || rows.some(r=>r.id===id)) return;

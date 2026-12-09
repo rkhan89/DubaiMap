@@ -19,9 +19,9 @@ test('a Just me visit is only a page in your personal book', ()=>{
   assert.equal(belongs(bookA, e, w), false);
   assert.equal(belongs(bookB, e, w), false);
 });
-test('a visit shared with crew A is in crew A’s book and yours, never crew B’s', ()=>{
+test('a visit shared with crew A is in crew A’s book only: not your journal, never crew B’s', ()=>{
   const e = V('e1', { crewIds:['A'] }), w = world([e]);
-  assert.deepEqual([personal, bookA, bookB].map(b=>belongs(b, e, w)), [true, true, false]);
+  assert.deepEqual([personal, bookA, bookB].map(b=>belongs(b, e, w)), [false, true, false]);
 });
 test('shared with two crews: a page in both crew books', ()=>{
   const e = V('e1', { crewIds:['A','B'] }), w = world([e]);
@@ -31,11 +31,13 @@ test('a crewmate’s visit that tagged you: in Everything, your Tagged book and 
   const e = V('e1', { userId:KABIR, crewIds:['A'], taggedIds:[ME] }), w = world([e]);
   assert.deepEqual([personal, tagged, bookA, bookB].map(b=>belongs(b, e, w)), [true, true, true, false]);
 });
-test('Everything: your visits, ones you were tagged in or added photos to; not crew visits you weren’t part of', ()=>{
-  const mine = V('e1'), taggedIn = V('e2', { userId:KABIR, crewIds:['A'], taggedIds:[ME] }), photoOn = V('e3', { userId:MAYA, crewIds:['A'] }), notMine = V('e4', { userId:MAYA, crewIds:['A'] });
-  const w = world([mine, taggedIn, photoOn, notMine], { photos:[{ id:'p1', userId:ME, entryId:'e3' }, { id:'p2', userId:MAYA, entryId:'e4' }] });
-  assert.deepEqual(bookPages(personal, w).map(p=>p.entry.id).sort(), ['e1','e2','e3']);
+test('your journal: your Just me visits, yours from before any crew, and ones you were tagged on; not your crew-shared ones', ()=>{
+  const justMe = V('e1', { private:true }), shared = V('e5', { crewIds:['A'] }), taggedIn = V('e2', { userId:KABIR, crewIds:['A'], taggedIds:[ME] }), notMine = V('e4', { userId:MAYA, crewIds:['A'] });
+  const w = world([justMe, shared, taggedIn, notMine]);
+  assert.deepEqual(bookPages(personal, w).map(p=>p.entry.id).sort(), ['e1','e2']);
   assert.deepEqual(bookPages(tagged, w).map(p=>p.entry.id), ['e2']);
+  // with no crew at all, every visit of yours is in your journal
+  assert.deepEqual(bookPages(personal, world([V('e9')], { crews:{} })).map(p=>p.entry.id), ['e9']);
 });
 test('a kind book is Everything for one kind of place; kinds are listed most pages first', ()=>{
   const es = [V('e1', { venueId:'v1' }), V('e2', { venueId:'v1', date:'2026-10-05' }), V('e3', { venueId:'v2' }), V('e4', { userId:MAYA, venueId:'v3', crewIds:['A'] })], w = world(es);
@@ -45,7 +47,7 @@ test('a kind book is Everything for one kind of place; kinds are listed most pag
   assert.deepEqual(bookStats(bookPages(karak, w)), { pages:2, latest:'2026-10-05' });
 });
 test('a page looks the same in every book: settings saved in one book show in the others', ()=>{
-  const e = V('e1', { crewIds:['A'] });
+  const e = V('e1', { userId:KABIR, crewIds:['A'], taggedIds:[ME] });     // tagged: in your journal and the crew's book
   const w = world([e], { pages:{ [pageId('cbA','e1')]:{ id:pageId('cbA','e1'), bookId:'cbA', entryId:'e1', layout:'hero', note:'hi', updatedAt:5 } } });
   assert.equal(bookPages(personal, w)[0].cfg.layout, 'hero');
   assert.equal(bookPages(bookA, w)[0].cfg.note, 'hi');
@@ -67,7 +69,7 @@ test('a "want to try" save is never a page', ()=>{
   assert.equal([personal, bookA].some(b=>belongs(b, e, w)), false);
 });
 test('every visit is a page, photos or not, newest first, one per visit', ()=>{
-  const es = [V('e1', { date:'2026-09-01' }), V('e2', { date:'2026-10-02' }), V('e3', { date:'2026-10-02', createdAt:5 })];
+  const es = [V('e1', { date:'2026-09-01', private:true }), V('e2', { date:'2026-10-02', private:true }), V('e3', { date:'2026-10-02', createdAt:5, private:true })];
   const w = world(es, { photos:[{ id:'p1', entryId:'e2', userId:ME, createdAt:1 }] });
   const ps = bookPages(personal, w);
   assert.deepEqual(ps.map(p=>p.entry.id), ['e3','e2','e1']);
@@ -78,7 +80,7 @@ test('every visit is a page, photos or not, newest first, one per visit', ()=>{
   assert.deepEqual(bookPages(personal, w).map(p=>p.id), ps.map(p=>p.id));
 });
 test('a page’s saved photo order is used', ()=>{
-  const e = V('e1'), photos = [{ id:'a', entryId:'e1', createdAt:1 }, { id:'b', entryId:'e1', createdAt:2 }];
+  const e = V('e1', { private:true }), photos = [{ id:'a', entryId:'e1', createdAt:1 }, { id:'b', entryId:'e1', createdAt:2 }];
   const ps = bookPages(personal, world([e], { photos, pages:{ [pageId('pb','e1')]:{ order:['b','a'] } } }));
   assert.deepEqual(ps[0].photos.map(p=>p.id), ['b','a']);
 });
