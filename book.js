@@ -62,12 +62,16 @@ function shelf(){
       const monthPgs = pagesOf(main).filter(p=>p.entry && monthKey(p.date)===mk);
       const ago = P.yearAgo(todayISO(), w);
       const books = [...sh.crews, sh.everything];
-      dyn.innerHTML = `
+      // nothing logged yet: a made-up month to show what's coming, and one thing to do
+      const first = books.every(b=>!pagesOf(b).length);
+      dyn.innerHTML = first ? sampleMonthHTML(mk) + (sh.crews.length ? '' : noCrewHTML()) : `
         ${thisMonthHTML(main, monthPgs, mk)}
         ${ago ? yearAgoHTML(ago, bookFor(ago)) : ''}
         <h2 class="shelf-h mt24">${icon('auto_stories')}Your books</h2>
         <div class="shelf-books mt8">${books.map(b=>bookCardHTML(b, pagesOf(b), b.kind==='crew' ? (S.myCrews().find(c=>c.id===b.crewId)?.name || coverLook(b).title) : 'Your journal')).join('')}</div>
-        ${sh.crews.length ? '' : `<button class="shelf-book ghost wide mt16" id="shNoCrew"><span class="sb-ghost">${icon('group_add')}</span><b>Start a crew</b><span class="sb-meta">Your crew's visits fill a book of their own, month by month</span></button>`}`;
+        ${sh.crews.length ? '' : noCrewHTML()}`;
+      const fs = dyn.querySelector('#tmFirst'); if (fs) fs.onclick = ()=>go.quickCheckin ? go.quickCheckin() : go.log({});
+      tapeInNew(dyn, first);
       dyn.querySelectorAll('[data-book]').forEach(x=>x.onclick=()=>openBook(x.dataset.book));
       dyn.querySelectorAll('[data-spread]').forEach(x=>x.onclick=()=>openBook(x.dataset.inbook, { pageId:x.dataset.spread }));
       const tm = dyn.querySelector('[data-month-book]');
@@ -79,11 +83,42 @@ function shelf(){
     const off=S.onChange(()=>{ if (el.isConnected) paint(); else off(); });
   }, { tab:'shelf', instant:true });
 }
-// this month, as an open spread: its name, how it's going and who's been on the left; its photos taped on the right
+const noCrewHTML = ()=>`<button class="shelf-book ghost wide mt16" id="shNoCrew"><span class="sb-ghost">${icon('group_add')}</span><b>Start a crew</b><span class="sb-meta">Your crew's visits fill a book of their own, month by month</span></button>`;
+// the first run: a made-up month (sample photos, real places), clearly labelled, and one button
+const SAMPLE = ['demo/d05.jpg', 'demo/d14.jpg', 'demo/d21.jpg', 'demo/d09.jpg'];
+function sampleMonthHTML(mk){
+  const month = fmtMonth(mk).split(' ')[0], places = S.venues().filter(v=>v.zone).slice(0, 5).map(v=>v.id);
+  return `<div class="tm-head mt8"><span class="eyebrow">How your first month could look</span></div>
+    <div class="tm-spread tm-sample mt8" aria-label="A made-up example of a month in your scrapbook">
+      <span class="tm-pg tm-l"><span class="tm-month">${esc(month)}</span><span class="tm-how">6 visits • 5 places • with your crew</span>
+        ${places.length ? `<span class="tm-map"><canvas data-map-venues="${esc(places.join(','))}"></canvas><span class="kb-pins"></span></span>` : ''}
+        <span class="tm-note">“Karak after the beach, again”</span></span>
+      <span class="tm-pg tm-r">${SAMPLE.map((src, i)=>`<span class="tm-pol tm-p${i}"><img src="${esc(src)}" alt="" loading="lazy"></span>`).join('')}
+        <span class="tm-tag">Example</span></span>
+    </div>
+    <p class="muted small mt8 center">Every place you check in becomes a page, taped into this month.</p>
+    <button class="btn btn-gold btn-block mt16" id="tmFirst">${icon('add_location_alt')}Check in somewhere</button>`;
+}
+// a page that landed since you last looked tapes itself into this month (once; remembered on this phone)
+const TM_SEEN = 'koko-tm-seen';
+function tapeInNew(dyn, sample){
+  // only while you can see it: not under a sheet, another screen or the taped-in moment (it waits till you're back)
+  const scr = dyn.closest('.screen'), top = [...document.querySelectorAll('#screens .screen.in')].pop();
+  clearTimeout(dyn._tw);
+  if (!dyn.isConnected) return;
+  if (scr !== top || document.hidden || document.querySelector('.sheet.in, .tapein')){ dyn._tw = setTimeout(()=>tapeInNew(dyn, sample), 500); return; }
+  const items = [...dyn.querySelectorAll('.tm-spread:not(.tm-sample) [data-tm-entry]')], ids = items.map(x=>x.dataset.tmEntry);
+  let seen = null; try{ seen = JSON.parse(localStorage.getItem(TM_SEEN)); }catch(_){}
+  if (sample){ try{ localStorage.setItem(TM_SEEN, '[]'); }catch(_){} return; }
+  if (Array.isArray(seen)) items.filter(x=>!seen.includes(x.dataset.tmEntry)).forEach((x, i)=>{ x.classList.add('tm-new', 'tm-d'+Math.min(i, 3)); if (!i) setTimeout(()=>moments.tape(), 450); });
+  try{ localStorage.setItem(TM_SEEN, JSON.stringify([...new Set([...(seen||[]), ...ids])].slice(-200))); }catch(_){}
+}
+// this month, as an open spread: its name, how it's going and who's been on the left; its newest pages taped on the
+// right (a photo each, or a little drawn card of the place's kind)
 function thisMonthHTML(b, pgs, mk){
   const crew = b.kind==='crew' && S.myCrews().find(c=>c.id===b.crewId);
   const name = crew ? crew.name : 'Your journal';
-  const photos = pgs.flatMap(p=>p.photos).slice(0, 4);
+  const newest = pgs.slice().sort((a, c)=>(c.date||'').localeCompare(a.date||'') || (c.entry.createdAt||0)-(a.entry.createdAt||0)).slice(0, 4);
   const places = [...new Set(pgs.map(p=>p.entry.venueId))];
   const people = [...new Set(pgs.flatMap(p=>[p.entry.userId, ...(p.entry.taggedIds||[])]))].map(S.user).filter(Boolean);
   const month = fmtMonth(mk).split(' ')[0], left = daysLeftInMonth();
@@ -93,7 +128,8 @@ function thisMonthHTML(b, pgs, mk){
       <span class="tm-pg tm-l"><span class="tm-month">${esc(month)}</span><span class="tm-how">${how} • ${left ? plural(left,'day')+' to go' : 'last day'}</span>
         ${places.length ? `<span class="tm-map"><canvas data-map-venues="${esc(places.slice(0, 8).join(','))}"></canvas><span class="kb-pins"></span></span>` : ''}
         ${people.length ? `<span class="tm-faces">${avatarStack(people, 26, 6)}</span>` : ''}</span>
-      <span class="tm-pg tm-r">${photos.length ? photos.map((ph, i)=>`<span class="tm-pol tm-p${i}"><img src="${esc(S.photoURL(ph))}" alt="" loading="lazy"></span>`).join('')
+      <span class="tm-pg tm-r">${newest.length ? newest.map((p, i)=>{ const ph = p.photos[0], v = S.venue(p.entry.venueId), c = catById(v ? M.primaryCat(v) : 'coffee') || CATEGORIES[0];
+          return `<span class="tm-pol tm-p${i}${ph ? '' : ' tm-drawn'}" data-tm-entry="${esc(p.entry.id)}">${ph ? `<img src="${esc(S.photoURL(ph))}" alt="" loading="lazy">` : `<span class="tm-ico">${iconSvg(c.id, c.color)}</span>`}</span>`; }).join('')
         : `<span class="tm-empty">${icon('photo_camera')}<b>${pgs.length ? 'No photos yet' : 'This month’s first page'}</b><button class="btn btn-gold btn-sm" data-tm-add="1">Check in</button></span>`}
         <span class="tm-live"><i></i>Live</span></span>
     </div>`;

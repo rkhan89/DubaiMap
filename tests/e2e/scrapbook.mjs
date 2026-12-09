@@ -105,4 +105,18 @@ export default async function scrapbook(h){
     const on = await h.js(()=>document.querySelector('#sSounds')?.getAttribute('aria-checked'));
     expect(on === 'false', 'sounds switch '+on);
   });
+  // last: a brand-new person on this phone (everything above is wiped)
+  await step('first run: a made-up month and one button; the first check-in tapes into the real month', async ()=>{
+    await h.js(()=>{ localStorage.clear(); addEventListener('pagehide', ()=>localStorage.clear()); }); await h.load();
+    await h.js(async ()=>{ const S=await import('/store.js'); S.signIn({ email:'first@example.test' }); S.updateMe({ handle:'first', name:'First', onboarded:true }); S.setFlag('coachDone'); S.setFlag('tourDone'); S.flush(); });
+    await h.load();
+    await h.click('[data-tab="shelf"]'); await h.sleep(900);
+    const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { sample:!!s.querySelector('.tm-sample'), eyebrow:s.querySelector('.tm-head .eyebrow')?.textContent, btn:s.querySelector('#tmFirst')?.textContent.trim(), books:s.querySelectorAll('.shelf-book:not(.ghost)').length }; });
+    expect(r.sample && /How your first month could look/.test(r.eyebrow) && /Check in somewhere/.test(r.btn) && !r.books, 'first run '+JSON.stringify(r));
+    await h.shot('sb-first-run');
+    await h.js(async ()=>{ const S=await import('/store.js'); const v = S.addVenue({ name:'Test Karak', zone:'satwa', categories:['karak'], lat:25.23, lng:55.28 }); S.addEntry({ venueId:v.id, rating:4, date:new Date().toISOString().slice(0,10) }); });
+    await h.sleep(900);
+    const t = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { sample:!!s.querySelector('.tm-sample'), real:!!s.querySelector('.tm-spread[data-month-book]'), taped:s.querySelectorAll('.tm-pol.tm-new').length }; });
+    expect(!t.sample && t.real && t.taped === 1, 'after the first check-in '+JSON.stringify(t));
+  });
 }
