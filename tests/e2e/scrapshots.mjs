@@ -1,0 +1,44 @@
+// The scrapbook, screen by screen, for a design review: 390 wide, light (and dark for a few), made-up local data.
+//   node tests/e2e/scrapshots.mjs <base url> <folder>
+import fs from 'fs'; import { pathToFileURL } from 'url';
+const puppeteer = (await import(pathToFileURL('C:/Users/rkhan/DubaiMap/tests/e2e/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js').href)).default;
+const [,, BASEURL = 'http://localhost:5174/', OUT = 'notes/scrap'] = process.argv;
+fs.mkdirSync(OUT, { recursive: true });
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const errs = [];
+for (const theme of ['light', 'dark']){
+  const p = await b.newPage(); p.on('pageerror', e=>errs.push(e.message));
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
+  const BASE = BASEURL + '?local&still';
+  const shot = async (n, full) => { await p.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await sleep(400);
+    if (full){ const h = await p.evaluate(()=>{ const s = [...document.querySelectorAll('#screens .screen')].pop(); return s ? Math.min(3200, Math.max(844, s.scrollHeight)) : 844; }); await p.setViewport({ width:390, height:h, isMobile:true, hasTouch:true }); await sleep(500); }
+    await p.screenshot({ path: `${OUT}/${n}-${theme}.jpg`, type: 'jpeg', quality: 72 });
+    if (full){ await p.setViewport({ width:390, height:844, isMobile:true, hasTouch:true }); await sleep(300); } };
+  const fresh = async () => { await p.goto(BASE, { waitUntil: 'networkidle0' }); await sleep(2200); };
+  const run = async (n, fn, wait = 1400, full = false) => { await fresh(); try{ await p.evaluate(fn); }catch(e){ console.log(n, e.message.split('\n')[0]); } await sleep(wait); await shot(n, full); };
+  // a brand-new person: the empty shelf
+  await p.goto(BASE, { waitUntil: 'networkidle0' });
+  await p.evaluate(async () => { localStorage.clear(); const S = await import('/store.js'); S.signIn({ email: 'new@example.test' }); S.updateMe({ handle: 'newbie', name: 'Newbie', onboarded: true }); S.setFlag('coachDone'); S.setFlag('tourDone'); S.flush(); });
+  await run('01-shelf-new', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); }, 1400, true);
+  // someone with a crew and a few months of visits
+  await p.goto(BASE + '&x=1', { waitUntil: 'networkidle0' });
+  await p.evaluate(async () => { localStorage.clear(); const S = await import('/store.js'); S.signIn({ email: 'r@example.test' }); S.updateMe({ handle: 'rahim', name: 'Rahim', onboarded: true }); await S.setDemo(true); S.setFlag('coachDone'); S.setFlag('tourDone');
+    S.venues().slice(0, 9).forEach((v, i)=>S.addEntry({ venueId:v.id, rating:3 + (i % 3), notes:i % 2 ? 'Back again for the karak' : '', date:`2026-${String(9 + (i % 3)).padStart(2, '0')}-${String(3 + i * 2).padStart(2, '0')}`, crewIds:[S.myCrew().id], createdAt:Date.now() - (i + 1) * 864e5 * 6 }));
+    S.flush(); });
+  await run('02-shelf', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); }, 1500, true);
+  await run('03-book-everything', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().everything.id, { view:'book' }); }, 3500);
+  await run('04-book-crew', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'book' }); }, 3500);
+  await run('05-list-crew', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list' }); }, 2500, true);
+  await run('06-list-by-place', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list', mode:'place' }); }, 2500);
+  await run('07-filters', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list' }); await new Promise(r=>setTimeout(r, 1500)); document.querySelector('#bkFilter').click(); }, 1200);
+  await run('08-cover', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.cover(S.shelf().everything.id); }, 1500, true);
+  await run('09-decorate', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'book' }); await new Promise(r=>setTimeout(r, 3000)); const w = document.querySelector('.kb-wand, [aria-label*="ecorate"], [data-decorate], .book-wand'); w && w.click(); }, 1500);
+  await run('10-new-album', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); await new Promise(r=>setTimeout(r, 1200)); document.querySelector('#shAlbum').click(); }, 1200);
+  await run('11-page-viewer', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const ph = S.photos({})[0]; go.viewer([ph.id], 0); }, 1400);
+  await run('12-tagged-empty', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const t = S.shelf().tagged; t ? go.book(t.id, { view:'list' }) : null; }, 2000);
+  await p.close();
+}
+await b.close();
+console.log('saved to', OUT, 'errors:', errs.length, errs.slice(0, 3));
