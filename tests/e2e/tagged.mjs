@@ -1,6 +1,6 @@
 // Tagged on someone else's visit: the place says "Add your rating & photos" (your rating already there), the sheet
 // says who tagged you and adds your stars and photos to their visit, a new visit of your own is a separate button,
-// the log screen offers "Add to their visit", and the scrapbook page has Add yours / Log a new visit.
+// the log screen offers "Add to their visit", and the scrapbook page's bar has Your photo, which opens your side of it.
 //   node shot.mjs tagged 390 light
 import path from 'path';
 export default async function tagged(h){
@@ -48,12 +48,15 @@ export default async function tagged(h){
     if (!/Kabir tagged you/.test(await text())) throw new Error('join sheet');
     await close();
   });
-  await step('the scrapbook page you were tagged on: Edit yours and Log a new visit', async ()=>{
+  await step('the scrapbook page you were tagged on: Your photo opens your side of the visit', async ()=>{
     await h.js(async ()=>{ const {go}=await import('/go.js'); const S=await import('/store.js'); const b=S.books().find(b=>b.kind==='tagged'); go.bookPage(b.id, b.id+'|demo-tg1'); }); await h.sleep(1500);
     await h.sleep(1200);
-    const r = await h.js(()=>{ const pg=document.querySelector('.kb-page.open') || document.querySelector('.page.flash') || document.querySelector('[data-page-id$="|demo-tg1"]'); return pg && (pg.querySelector('.kb-foot') || pg.querySelector('.pg-actions'))?.innerText || ''; });
+    const r = await h.js(()=>{ const s=document.querySelector('#screens .screen.in:last-of-type'), pg=s.querySelector('.kb-page.open'); return { page:pg?.dataset.pageId||'', add:!s.querySelector('#kbAddPhoto').hidden, react:!s.querySelector('#kbReact').hidden }; });
     await h.shot('tg-page');
-    if (!/Edit yours/.test(r) || !/Log a new visit/.test(r)) throw new Error(r);
+    if (!/demo-tg1$/.test(r.page) || !r.add || !r.react) throw new Error(JSON.stringify(r));
+    await h.js(()=>document.querySelector('#screens .screen.in:last-of-type #kbAddPhoto').click()); await h.sleep(700);
+    const t = await text();
+    if (!/Kabir tagged you/.test(t) || !/Log a new visit of your own instead/.test(t)) throw new Error(t.slice(0, 300));
     await close();
   });
 }

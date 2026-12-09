@@ -1604,6 +1604,18 @@ body:has(#screens .screen.cover) .bottomnav{visibility:hidden;}
 .vp-rxb{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #e2d8c8;font-size:12px;font-weight:700;color:#3b2717;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .vp-rxb .ms{font-size:15px;color:#b3261e;}
 
+/* the bar under the book: turn back, React, Your photo, Sticker, turn on */
+.kb-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:60px;margin:0 max(var(--gutter),var(--safe-r)) var(--sp-2) max(var(--gutter),var(--safe-l));padding:0 4px;border-radius:18px;background:var(--primary);color:var(--on-primary);}
+.kb-bar button{color:inherit;}
+.kb-turn{flex:none;width:var(--tap);height:var(--tap);display:flex;align-items:center;justify-content:center;border-radius:50%;}
+.kb-turn[disabled]{opacity:.3;}
+.kb-act{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:14px;font-size:12px;font-weight:700;}
+.kb-act[hidden]{display:none;}
+.kb-act span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.kb-act .ms{font-size:22px;}
+.kb-act.on .ms{color:#ff8a80;}
+.kb-act:active{background:rgba(255,255,255,.12);}
+.kb-bar .kb-count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
 
 /* ---------- the paper page (a fixed 360 x 600 design canvas; paper.js) ---------- */
 .kb-page{--ink-p:#2b1d12;--ink-p2:#6b5c4c;--rust-p:#78431c;position:relative;width:360px;height:600px;overflow:hidden;color:var(--ink-p);

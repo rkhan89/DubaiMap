@@ -62,7 +62,7 @@ export default async function scrapbook(h){
     const m = /Page (\d+) of (\d+)/.exec(c||'');
     expect(m && +m[1]===+m[2]-1, 'after previous: '+c);
     await h.shot('sb-book-p2');
-    await h.click('#screens .screen.in:last-of-type [data-kb="last"]'); await h.sleep(1200);
+    await h.click('#screens .screen.in:last-of-type [data-kb="next"]'); await h.sleep(1200);
     await h.shot('sb-book-last');
   });
   await step('a crew book: the month strip jumps to a month', async ()=>{

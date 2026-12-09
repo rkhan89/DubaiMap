@@ -3,7 +3,7 @@
 // added while logging the visit, so "add photos" anywhere opens the log flow with them picked.
 import { BADGES, badgeStatus, stickerHTML } from './badges.js';
 import { postageHTML, rateScope, placeRatingFor, venueOfPage, peopleOf, coverHTML as paperCover, coverLook, PAPERS, hydrateSpreadMap } from './paper.js';
-import { mountBook, pagerHTML, preloadBook } from './bookview.js';
+import { mountBook, barHTML, preloadBook } from './bookview.js';
 import { moments } from './feel.js';
 import { decorate } from './decorate.js';
 import { shareSheet } from './sharesheet.js';
@@ -15,7 +15,8 @@ import * as MAP from './map.js';
 import * as P from './pages.js';
 import { CATEGORIES, MEALS, catById, iconSvg, esc, fmtDate, fmtDay, monthKey, fmtMonth, todayISO, plural, tilt } from './data.js';
 import { avatarHTML, avatarStack } from './avatar.js';
-import { $, icon, toast, openScreen, openSheet, back, closeAll, topbar, polaroidHTML, share, compressImage, toggleHTML, bindToggle, seg, bindSeg, whoText } from './ui.js';
+import { $, icon, toast, openScreen, openSheet, back, closeAll, topbar, polaroidHTML, share, compressImage, toggleHTML, bindToggle, seg, bindSeg, whoText, haptic } from './ui.js';
+import { reactionsHTML } from './safety.js';
 import { go, state } from './go.js';
 import * as RT from './ratings.js';
 import { ratersRowHTML, overallHTML, ratersSheet, rateSheet } from './rate.js';
@@ -389,23 +390,36 @@ function openPages(bookId, opts){
       pgs = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' && !filterCount(filter) ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null);
       const nf = filterCount(filter);
       el.innerHTML = pagesHead(b, pgs) + `<div class="kb-stage" id="kbStage"></div>
-        ${pgs.length ? pagerHTML() : ''}`;
+        ${pgs.length ? barHTML() : ''}`;
       el.querySelector('#bkMenu').onclick = ()=>bookMenu(b);
       // a month: its first page
       el.querySelectorAll('[data-month]').forEach(x=>x.onclick = ()=>{ const k = pgs.findIndex(p=>monthKey(p.date)===x.dataset.month); if (k >= 0 && view) view.turnTo(k); });
       el.querySelector('#bkShare').onclick = ()=>{ const pg = view && pgs[view.index]; shareSheet(pg && pg.spread ? { book:b, spread:pg.spread, side:pg.side } : pg && pg.entry ? { book:b, pg, n:view.index+1 } : { book:b, html:coverHTML(b, pgs.length) }); };
       const stage = el.querySelector('#kbStage'), wand = el.querySelector('#kbWand') || document.createElement('button');
-      const count = el.querySelector('.kb-count'), slide = el.querySelector('[data-kb="slide"]');
-      if (slide){ slide.max = pgs.length; }
+      const count = el.querySelector('.kb-count'), react = el.querySelector('#kbReact'), addPh = el.querySelector('#kbAddPhoto');
+      // the bar: React on a friend's visit (on yours, who reacted), Your photo for the people on it, Sticker on any
+      // page you can dress up
+      const paintBar = (pg)=>{
+        const e = pg && pg.entry, me = S.me();
+        wand.hidden = !(pg && (pg.entry || (pg.spread && !pg.spread.dropped)));
+        const mine = e && e.userId === me.id, loves = e ? S.reactionsOn(e.id).length : 0;
+        react.hidden = !(e && !e.private && S.socialOn() && (!mine || loves));
+        if (!react.hidden){
+          const on = !mine && !!S.myReaction(e.id, 'love');
+          react.classList.toggle('on', on);
+          if (mine) react.removeAttribute('aria-pressed'); else react.setAttribute('aria-pressed', on);
+          react.innerHTML = icon('favorite', '', on || mine) + `<span>${mine ? plural(loves, 'reaction') : on ? 'Loved' : 'React'}</span>`;
+        }
+        addPh.hidden = !(e && (mine || S.canRate(e)));
+      };
       const onPage = (i)=>{
         if (count) count.textContent = i < 0 ? `Cover • ${plural(pgs.length,'page')}` : i >= pgs.length ? 'The end' : `Page ${i+1} of ${pgs.length}`;
-        if (slide) slide.value = Math.max(0, Math.min(pgs.length, i+1));
         const pg = pgs[i];
+        paintBar(pg);
         if (pg) rememberPage(b.id+'|'+mode, pg.id);
         // the month strip follows the page you're on
         const mk = pg ? monthKey(pg.date) : null;
         el.querySelectorAll('[data-month]').forEach(x=>{ const on = x.dataset.month === mk; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); if (on) x.scrollIntoView({ block:'nearest', inline:'center' }); });
-        wand.hidden = !(pg && (pg.entry || (pg.spread && !pg.spread.dropped)));
         el.querySelector('[data-kb="prev"]') && (el.querySelector('[data-kb="prev"]').disabled = i < 0);
         el.querySelector('[data-kb="next"]') && (el.querySelector('[data-kb="next"]').disabled = i >= pgs.length);
       };
@@ -415,8 +429,10 @@ function openPages(bookId, opts){
       view = mountBook(stage, { book:b, pages:pgs, paper:b.paper||'plain', count:pgs.length, photos:pgs.flatMap(p=>p.photos), startAt, openTo: wi >= 0 ? wi : pgs.length-1, onPage, onAction:act });
       el.querySelector('[data-kb="prev"]').onclick = ()=>view.prev();
       el.querySelector('[data-kb="next"]').onclick = ()=>view.next();
-      el.querySelector('[data-kb="last"]').onclick = ()=>view.turnTo(pgs.length-1);
-      slide.oninput = ()=>view.turnTo(+slide.value - 1, true);
+      react.onclick = ()=>{ const e = pgs[view.index] && pgs[view.index].entry; if (!e) return;
+        if (e.userId === S.me().id) return reactionsSheet(e);
+        const on = S.toggleReaction(e.id, 'love'); haptic(on ? 'tap' : 'tick'); paintBar(pgs[view.index]); view.refill(view.index); };
+      addPh.onclick = ()=>{ const e = pgs[view.index] && pgs[view.index].entry; if (e) addYourPhoto(e, ()=>paint(view.index)); };
       wand.onclick = ()=>{ const pg = pgs[view.index]; if (pg && (pg.entry || pg.spread)) decorate({ book:b, pg, n:view.index+1, after:()=>paint(view.index) }); };
     };
     // taps inside a page
@@ -427,6 +443,7 @@ function openPages(bookId, opts){
       const rt = t.closest('[data-rate]'); if (rt){ rateSheet(rt.dataset.rate, ()=>paint(view && view.index)); return; }
       const rs = t.closest('[data-raters]'); if (rs){ const en = S.entry(rs.dataset.raters); if (en) ratersSheet(en, rateScope(b)); return; }
       const ap = t.closest('[data-addplace]'); if (ap){ go.log({ venueId:ap.dataset.addplace, ...(b.kind==='crew'?{ who:[b.crewId] }:{}) }); return; }
+      const aph = t.closest('[data-addphoto]'); if (aph){ const en = S.entry(aph.dataset.addphoto); if (en) addYourPhoto(en, ()=>paint(view && view.index)); return; }
       const vn = t.closest('[data-venue]'); if (vn){ go.place(vn.dataset.venue); return; }
     };
     // keys: left and right turn pages
@@ -449,6 +466,12 @@ function openPages(bookId, opts){
         setTimeout(()=>{ if (el.isConnected) shareSheet({ book:b, spread:pgs[k].spread, side:'L' }); }, 1500); }, 1400);
     });
   }, { replace:!!opts.replace, instant:!!opts.replace, onClose:()=>{ view && view.destroy(); } });
+}
+// Your photo: on your own visit, its log; tagged on a friend's, your side of it (stars, a line, photos)
+function addYourPhoto(e, after){ if (e.userId === S.me().id) return go.log({ entryId:e.id }); rateSheet(e.id, after); }
+// who reacted to your visit
+function reactionsSheet(e){
+  openSheet(body=>{ body.innerHTML = `<div class="sheet-head"><div class="grow"><h2 class="h-md">Reactions</h2><span class="hand">${esc(S.venue(e.venueId)?.name||'')}</span></div></div><div class="mt16">${reactionsHTML(e)}</div>`; });
 }
 // open a crew's dropped month from the bell: the spread, then its share card
 go.openDrop = (spreadId)=>{

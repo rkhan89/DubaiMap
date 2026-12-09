@@ -48,7 +48,7 @@ export function mountBook(stage, o){
     const el = pageLeaves[i]; if (!el || el.dataset.filled) return;
     el.dataset.filled = '1';
     const p = pages[i];
-    el.innerHTML = `<div class="kb-scale">${p.spread ? spreadPageHTML(p.spread, p.side, { paper:o.paper }) : pageHTML(p, { book:o.book, n:i+1, total, paper:o.paper })}</div>`;
+    el.innerHTML = `<div class="kb-scale">${p.spread ? spreadPageHTML(p.spread, p.side, { paper:o.paper }) : pageHTML(p, { book:o.book, n:i+1, total, paper:o.paper, live:true })}</div>`;
   };
   // the open page now; its neighbours (and their map postcards) when the phone is idle, so a turn never waits
   const idle = window.requestIdleCallback ? fn=>requestIdleCallback(fn, { timeout:400 }) : fn=>setTimeout(fn, 60);
@@ -117,6 +117,7 @@ export function mountBook(stage, o){
     next(){ if (pf) byButton(()=>pf.flipNext()); else if (fadeShow) fadeShow(fadeAt+1); },
     prev(){ if (pf) byButton(()=>pf.flipPrev()); else if (fadeShow) fadeShow(fadeAt-1); },
     pageEl(i){ fill(i); return pageLeaves[i] && pageLeaves[i].querySelector('.kb-page'); },
+    refill(i){ const el = pageLeaves[i]; if (!el) return; delete el.dataset.filled; fill(i); hydrateMaps(el); },   // after a reaction: just this page
     lock(on){ stage.classList.toggle('kb-locked', !!on); },
     destroy(){ destroyed = true; try{ pf && pf.destroy(); }catch(_){} pf = null; removeEventListener('resize', onResize); },
   };
@@ -143,12 +144,15 @@ export function mountBook(stage, o){
 }
 
 // the controls under the book: previous, where you are (also a slider), next, and the newest page
-export function pagerHTML(){
-  return `<div class="kb-pager">
-    <button class="icon-btn" data-kb="prev" aria-label="Previous page">${icon('chevron_left')}</button>
-    <label class="kb-where"><span class="kb-count" aria-live="polite">Cover</span><input type="range" min="0" max="0" value="0" data-kb="slide" aria-label="Go to page"></label>
-    <button class="icon-btn" data-kb="next" aria-label="Next page">${icon('chevron_right')}</button>
-    <button class="icon-btn" data-kb="last" aria-label="Newest page">${icon('last_page')}</button>
-    <button class="kb-wand" id="kbWand" aria-label="Dress up this page" hidden>${icon('auto_fix_high')}</button>
+// the bar under the book: turn back, React, Add your photo, Sticker, turn on. book.js shows the actions the page
+// you're on allows; the page count is read out, not shown (the month strip says where you are)
+export function barHTML(){
+  return `<div class="kb-bar" role="toolbar" aria-label="This page">
+    <button class="kb-turn" data-kb="prev" aria-label="Previous page">${icon('chevron_left')}</button>
+    <button class="kb-act" id="kbReact" aria-pressed="false" hidden>${icon('favorite')}<span>React</span></button>
+    <button class="kb-act" id="kbAddPhoto" hidden>${icon('add_a_photo')}<span>Your photo</span></button>
+    <button class="kb-act" id="kbWand" hidden>${icon('auto_awesome')}<span>Sticker</span></button>
+    <button class="kb-turn" data-kb="next" aria-label="Next page">${icon('chevron_right')}</button>
+    <span class="kb-count" aria-live="polite">Cover</span>
   </div>`;
 }
