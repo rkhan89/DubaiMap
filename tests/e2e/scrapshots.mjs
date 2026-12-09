@@ -34,10 +34,17 @@ for (const theme of ['light', 'dark']){
   await run('06-book-menu', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 2500)); document.querySelector('#bkMenu').click(); }, 1200);
   await run('07-older-books', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); await new Promise(r=>setTimeout(r, 1200)); document.querySelector('#shMore').click(); }, 1200);
   await run('08-cover', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.cover(S.shelf().everything.id); }, 1500, true);
-  await run('09-decorate', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 3000)); const w = document.querySelector('.kb-wand, [aria-label*="ecorate"], [data-decorate], .book-wand'); w && w.click(); }, 1500);
+  await run('09-decorate', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 3000)); const w = document.querySelector('#kbWand:not([hidden])'); w && w.click(); }, 1500);
   await run('10-old-kind-book', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const P = await import('/pages.js'); const k = P.kindCounts(S.me().id, S.pagesWorld())[0]; go.book(S.kindBook(k.cat).id); }, 3000);
   await run('11-page-viewer', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const ph = S.photos({})[0]; go.viewer([ph.id], 0); }, 1400);
   await run('12-tagged-empty', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const t = S.shelf().tagged; t ? go.book(t.id) : null; }, 2000);
+  // a visit page: a friend's with photos (React, Sticker), and yours with no photo yet (the drawn card, Add a photo)
+  const turnTo = async (want)=>{ for (let k = 0; k < 12; k++){ if (await p.evaluate(want)) return; await p.evaluate(()=>document.querySelector('#screens .screen.in:last-of-type [data-kb="prev"]').click()); await sleep(1300); } };
+  await run('13-visit-photos', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); }, 3500);
+  await turnTo(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return !!s.querySelector('.kb-page.open.layout-hero') && !s.querySelector('#kbReact').hidden; }); await shot('13-visit-photos');
+  await p.evaluate(()=>document.querySelector('#screens .screen.in:last-of-type #kbReact').click()); await sleep(700); await shot('14-visit-reacted');
+  await run('15-visit-drawn', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const mine = S.entries({ userId:S.me().id, kind:'visit' }).sort((a, c)=>c.date.localeCompare(a.date))[0]; go.book(S.shelf().crews[0].id, { pageId:'x|'+mine.id }); }, 3500);
+  await run('16-sticker-tray', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 3000)); document.querySelector('#screens .screen.in:last-of-type [data-kb="prev"]').click(); await new Promise(r=>setTimeout(r, 1400)); document.querySelector('#kbWand').click(); }, 1500);
   await p.close();
 }
 await b.close();
