@@ -94,18 +94,13 @@ export default async function crews(h){
     const still = await store(S=>(S.entry('demo-tag1').taggedIds||[]).length);
     if (still) throw new Error('still tagged'); await back();
   });
-  await step('scrapbook filter: Tagged with', async ()=>{
+  await step('the Scrapbook tab: a book per crew and your journal; the journal opens', async ()=>{
     await h.click('[data-tab="shelf"]'); await h.sleep(700);
-    // Everything, from the shelf
-    await h.js(()=>document.querySelector('.screen.in:last-of-type .shelf-book.big').click()); await h.sleep(900);
-    await h.js(()=>document.querySelector('#bkFilter').click()); await h.sleep(600);
-    if (!/Tagged with/i.test(await text())) throw new Error('no Tagged with section');
-    await h.js(()=>document.querySelector('[data-with="demo-maya"]').scrollIntoView({block:'center'})); await h.sleep(200);
-    await h.js(()=>document.querySelector('[data-with="demo-maya"]').click()); await h.sleep(300);
-    await h.shot('c-book-filter');
-    const btn = await h.js(()=>document.querySelector('[data-x="apply"]').textContent);
-    if (!/1 Page/.test(btn)) throw new Error('apply says '+btn);
-    await h.js(()=>document.querySelector('[data-x="apply"]').click()); await h.sleep(800); await h.shot('c-book-tagged');
+    const books = await h.js(()=>[...document.querySelectorAll('.screen.in:last-of-type .shelf-book b')].map(b=>b.textContent));
+    if (!books.includes('Your journal') || books.length < 2) throw new Error('books '+JSON.stringify(books));
+    await h.js(async ()=>{ const S=await import('/store.js'); document.querySelector(`.screen.in:last-of-type [data-book="${S.shelf().everything.id}"]`).click(); }); await h.sleep(1500);
+    if (!(await h.js(()=>!!document.querySelector('.screen.in:last-of-type .kb-stage')))) throw new Error('journal did not open');
+    await h.shot('c-journal');
     await back();
   });
   await step('leave Family: what you shared only with them becomes yours', async ()=>{

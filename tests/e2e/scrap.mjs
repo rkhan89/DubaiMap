@@ -96,28 +96,19 @@ export default async function scrap(h){
     if (e.private || !e.crewIds.length) throw new Error(JSON.stringify(e));
     await settle();
   });
-  await step('the book as a List is a feed: pages load as you scroll, no next-page buttons', async ()=>{
-    await h.js(async ()=>{ const {go}=await import('/go.js'); const S=await import('/store.js'); go.book(S.books().find(b=>b.kind==='personal').id, { view:'list' }); }); await h.sleep(1400);
-    const n0 = await h.js(()=>document.querySelectorAll('.feed .page').length);
-    if (await h.js(()=>!!document.querySelector('.page-nav, [data-page]'))) throw new Error('old page buttons still there');
-    await h.shot('sc-feed');
-    for (let i=0;i<6;i++){ await h.js(()=>{ const s=[...document.querySelectorAll('.screen')].pop(); s.scrollTop = s.scrollHeight; }); await h.sleep(400); }
-    const n1 = await h.js(()=>document.querySelectorAll('.feed .page').length);
-    if (!(n1 > n0)) throw new Error(`pages ${n0} → ${n1}`);
-    const ids = await h.js(()=>[...document.querySelectorAll('.feed .page')].map(x=>x.dataset.pageId));
-    if (new Set(ids).size !== ids.length) throw new Error('a page twice');
-    await h.shot('sc-feed-end');
-    // By Place: chapters
-    await h.js(()=>document.querySelector('[data-seg="bmode"] [data-v="place"], .seg [data-v="place"]').click()); await h.sleep(500);
-    if (!(await h.js(()=>document.querySelectorAll('.chapter').length))) throw new Error('no chapters');
-    await h.shot('sc-byplace');
+  await step('your journal opens as a book, with no List, order or filter switches', async ()=>{
+    await h.js(async ()=>{ const {go}=await import('/go.js'); const S=await import('/store.js'); go.book(S.books().find(b=>b.kind==='personal').id, { view:'list' }); }); await h.sleep(1800);
+    const r = await h.js(()=>{ const s=[...document.querySelectorAll('.screen')].pop(); return { book:!!s.querySelector('.kb-stage'), feed:!!s.querySelector('.feed'), old:['[data-seg="bview"]','[data-seg="bmode"]','#bkFilter'].filter(q=>s.querySelector(q)) }; });
+    if (!r.book || r.feed || r.old.length) throw new Error(JSON.stringify(r));
+    await h.shot('sc-journal');
     await close();
   });
-  await step('Shelf: latest pages; the camera opens the log flow with the photos picked', async ()=>{
+  await step('Shelf: this month on top; Import Roll (behind ⋮) opens the log flow with the photos picked', async ()=>{
     await h.click('[data-tab="shelf"]'); await h.sleep(800);
-    if (!/Continue/.test(await text())) throw new Error('no Continue strip');
+    if (!/This month/i.test(await text())) throw new Error('no This month');
     await h.shot('sc-shelf');
-    const [chooser] = await Promise.all([p.waitForFileChooser({timeout:4000}), h.js(()=>document.querySelector('#shNew').click())]);
+    await h.js(()=>document.querySelector('.screen.in:last-of-type #shMore').click()); await h.sleep(700);
+    const [chooser] = await Promise.all([p.waitForFileChooser({timeout:4000}), h.js(()=>document.querySelector('.sheet [data-old-import]').click())]);
     await chooser.accept([path.resolve('fixture.jpg')]); await h.sleep(1500);
     const t = await text();
     if (!/Check in/i.test(t)) throw new Error('not the log flow');

@@ -1,4 +1,4 @@
-// The scrapbook rebuild: the shelf (Everything, Tagged, kind books, crews, albums), the book turned page by page
+// The scrapbook: the tab (this month, a book per crew and your journal; older books behind ⋮), the book turned page by page
 // (cover, paper pages, the pager), the List toggle, the cover editor's paper, and the Sounds switch.
 //   node shot.mjs scrapbook 390 light
 export default async function scrapbook(h){
@@ -13,26 +13,47 @@ export default async function scrapbook(h){
     if (e) S.updateEntry(e.id, { taggedIds:[...(e.taggedIds||[]), me.id] });
     S.flush();
   });
-  await step('the shelf: Everything, Tagged, latest pages, kinds, crews', async ()=>{
+  await step('the Scrapbook tab: this month on top, then a book per crew and your journal; nothing else', async ()=>{
     await h.click('[data-tab="shelf"]'); await h.sleep(900);
     const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type');
-      return { books:[...s.querySelectorAll('.shelf-book b')].map(b=>b.textContent), strip:s.querySelectorAll('.shelf-strip .spread-card').length,
-        kinds:s.querySelectorAll('.spine-row .spine').length, heads:[...s.querySelectorAll('.shelf-h')].map(x=>x.textContent.trim()) }; });
-    expect(r.books.includes('Everything') && r.books.includes('Tagged'), 'books '+JSON.stringify(r.books));
-    expect(r.strip > 0, 'no latest pages strip');
-    expect(r.heads.some(x=>/By kind/.test(x)) && r.heads.some(x=>/Crews/.test(x)), 'sections '+JSON.stringify(r.heads));
+      return { month:!!s.querySelector('.tm-spread[data-month-book]'), books:[...s.querySelectorAll('.shelf-book b')].map(b=>b.textContent),
+        old:['#shAlbum','#shImport','#shCritters','#shAllKinds','.spine','.shelf-strip','#shSearchHost'].filter(q=>s.querySelector(q)), more:!!s.querySelector('#shMore'), mag:!!s.querySelector('#bkSearch') }; });
+    expect(r.month, 'no this-month spread');
+    expect(r.books.includes('Your journal') && r.books.length >= 2, 'books '+JSON.stringify(r.books));
+    expect(!r.old.length, 'old shelf pieces still there: '+r.old.join(' '));
+    expect(r.more && r.mag, 'header: search and more');
     await h.shot('sb-shelf');
-    await h.js(()=>{ document.querySelector('#screens .screen.in:last-of-type').scrollTop = 560; }); await h.sleep(300); await h.shot('sb-shelf-2');
   });
-  await step('Everything opens as a book: the cover swings open onto the newest page', async ()=>{
-    await h.js(()=>{ document.querySelector('#screens .screen.in:last-of-type').scrollTop = 0; document.querySelector('#screens .screen.in:last-of-type .shelf-book.big').click(); });
+  await step('the ⋮ keeps the older books readable (Tagged, kinds)', async ()=>{
+    await h.click('#screens .screen.in:last-of-type #shMore'); await h.sleep(700);
+    const r = await h.js(async ()=>{ const S=await import('/store.js'); return { rows:[...document.querySelectorAll('.sheet [data-old] .pr-name')].map(x=>x.textContent), tagged:!!S.shelf().tagged }; });
+    expect(r.rows.length >= 2 && (!r.tagged || r.rows.includes('Tagged')), 'older books '+JSON.stringify(r));
+    await h.shot('sb-older');
+    await h.js(async ()=>{ const U=await import('/ui.js'); U.closeAll(); }); await h.sleep(500);
+  });
+  await step('this month opens the crew book on this month, as a book', async ()=>{
+    await h.click('[data-tab="shelf"]'); await h.sleep(900);
+    await h.js(()=>document.querySelector('#screens .screen.in:last-of-type [data-month-book]').click());
     for (let k = 0; k < 40 && !(await h.js(()=>/Page \d+ of/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
     const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type');
-      return { book:!!s.querySelector('.kb-book'), count:s.querySelector('.kb-count')?.textContent, pages:s.querySelectorAll('.kb-page').length, curl:!!s.querySelector('.stf__parent'), fade:!!s.querySelector('.kb-fade') }; });
+      return { book:!!s.querySelector('.kb-book'), on:s.querySelector('.kb-month.on')?.dataset.month, eyebrow:s.querySelector('.eyebrow, .topbar-eyebrow')?.textContent||'',
+        old:['[data-seg="bview"]','[data-seg="bmode"]','#bkFilter','#bkCover'].filter(q=>s.querySelector(q)) }; });
+    const mk = new Date().toISOString().slice(0, 7);
+    expect(r.book, 'no book');
+    expect(!r.old.length, 'old book controls: '+r.old.join(' '));
+    expect(!r.on || r.on === mk, 'month strip on '+r.on);
+    await h.shot('sb-this-month');
+  });
+  await step('your journal opens as a book: the cover swings open onto the newest page', async ()=>{
+    await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js');
+      // a Just me visit, so the journal has a page
+      [3, 4, 5].forEach(i=>S.addEntry({ venueId:S.venues()[i].id, rating:4, private:true, date:new Date().toISOString().slice(0,10) })); S.flush(); go.book(S.shelf().everything.id); });
+    for (let k = 0; k < 40 && !(await h.js(()=>/Page \d+ of/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
+    const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type');
+      return { book:!!s.querySelector('.kb-book'), count:s.querySelector('.kb-count')?.textContent, pages:s.querySelectorAll('.kb-page').length }; });
     expect(r.book && r.pages > 0, 'no book '+JSON.stringify(r));
     const m = /Page (\d+) of (\d+)/.exec(r.count||'');
     expect(m && m[1]===m[2], 'not the newest page: '+r.count);
-    console.log('  book', JSON.stringify(r));
     await h.shot('sb-book-p1');
   });
   await step('the pager turns pages', async ()=>{
@@ -44,24 +65,22 @@ export default async function scrapbook(h){
     await h.click('#screens .screen.in:last-of-type [data-kb="last"]'); await h.sleep(1200);
     await h.shot('sb-book-last');
   });
-  await step('List shows the feed; Book comes back', async ()=>{
-    await h.click('#screens .screen.in:last-of-type [data-seg="bview"] [data-v="list"]'); await h.sleep(1200);
-    expect(await h.js(()=>!!document.querySelector('#screens .screen.in:last-of-type .feed')), 'no feed');
-    await h.shot('sb-list');
-    await h.click('#screens .screen.in:last-of-type [data-seg="bview"] [data-v="book"]'); await h.sleep(1500);
-    expect(await h.js(()=>!!document.querySelector('#screens .screen.in:last-of-type .kb-book')), 'no book after toggling back');
-  });
-  await step('a crew book, by place', async ()=>{
+  await step('a crew book: the month strip jumps to a month', async ()=>{
     await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); go.book(S.shelf().crews[0].id); }); await h.sleep(2600);
-    await h.click('#screens .screen.in:last-of-type [data-seg="bmode"] [data-v="place"]'); await h.sleep(1500);
-    await h.shot('sb-crew-place');
+    const months = await h.js(()=>[...document.querySelectorAll('#screens .screen.in:last-of-type .kb-month')].map(x=>x.dataset.month));
+    expect(months.length >= 2, 'months '+JSON.stringify(months));
+    await h.js(m=>document.querySelector(`#screens .screen.in:last-of-type .kb-month[data-month="${m}"]`).click(), months[months.length-1]); await h.sleep(1500);
+    const on = await h.js(()=>document.querySelector('#screens .screen.in:last-of-type .kb-month.on')?.dataset.month);
+    expect(on === months[months.length-1], 'jumped to '+on+' not '+months[months.length-1]);
+    await h.shot('sb-crew-month');
   });
   await step('a kind book has an automatic cover', async ()=>{
     await h.js(async ()=>{ const S=await import('/store.js'), P=await import('/pages.js'), {go}=await import('/go.js'); const k = P.kindCounts(S.me().id, S.pagesWorld())[0]; go.book('kind:'+k.cat, { startAt:-1 }); });
     await h.sleep(500); await h.shot('sb-kind-cover'); await h.sleep(2200); await h.shot('sb-kind-p1');
   });
-  await step('the cover editor picks the paper', async ()=>{
-    await h.click('#screens .screen.in:last-of-type #bkCover'); await h.sleep(900);
+  await step('the cover editor picks the paper (from the book ⋮)', async ()=>{
+    await h.click('#screens .screen.in:last-of-type #bkMenu'); await h.sleep(600);
+    await h.js(()=>document.querySelector('.sheet [data-bm="cover"]').click()); await h.sleep(1100);
     await h.click('#screens .screen.in:last-of-type [data-paper="kraft"]'); await h.sleep(300);
     expect(await h.js(()=>document.querySelector('#screens .screen.in:last-of-type [data-paper="kraft"]').classList.contains('on')), 'kraft not chosen');
     await h.js(()=>{ const b=document.querySelector('#screens .screen.in:last-of-type [data-paper]'); b.scrollIntoView({block:'center'}); }); await h.sleep(300);

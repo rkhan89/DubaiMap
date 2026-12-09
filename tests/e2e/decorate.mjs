@@ -9,7 +9,7 @@ export default async function decorate(h){
   const box = async sel=>h.js(s=>{ const r = document.querySelector(s).getBoundingClientRect(); return { x:r.left, y:r.top, w:r.width, h:r.height }; }, sel);
   await h.seed({ mode:'crew' });
   await step('the wand opens decorate mode with the tray', async ()=>{
-    await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); go.book(S.shelf().everything.id); });
+    await h.js(async ()=>{ const S=await import('/store.js'), {go}=await import('/go.js'); S.entries({ kind:'visit' }).filter(e=>e.userId===S.me().id).forEach(e=>S.updateEntry(e.id, { private:true, crewIds:[] })); S.flush(); go.book(S.shelf().everything.id); });
     for (let k = 0; k < 40 && !(await h.js(()=>/Page 1/.test(document.querySelector('#screens .screen.in:last-of-type .kb-count')?.textContent||''))); k++) await h.sleep(250);
     await h.click(top('#kbWand')); await h.sleep(900);
     const r = await h.js(()=>{ const s = document.querySelector('#screens .screen.in:last-of-type'); return { decorate:s.classList.contains('decorate'), tabs:[...s.querySelectorAll('.dc-tabs [data-tab]')].map(x=>x.textContent), items:s.querySelectorAll('.dc-item').length, tapes:s.querySelectorAll('.dc-tape').length }; });

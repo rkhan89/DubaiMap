@@ -2,7 +2,7 @@
 // page editor, book filters, photo viewer. Every visit is a page (pages.js, drawn on paper by paper.js); photos are
 // added while logging the visit, so "add photos" anywhere opens the log flow with them picked.
 import { BADGES, badgeStatus, stickerHTML } from './badges.js';
-import { postageHTML, rateScope, placeRatingFor, venueOfPage, peopleOf, coverHTML as paperCover, coverLook, PAPERS } from './paper.js';
+import { postageHTML, rateScope, placeRatingFor, venueOfPage, peopleOf, coverHTML as paperCover, coverLook, PAPERS, hydrateSpreadMap } from './paper.js';
 import { mountBook, pagerHTML, preloadBook } from './bookview.js';
 import { moments } from './feel.js';
 import { decorate } from './decorate.js';
@@ -19,8 +19,6 @@ import { $, icon, toast, openScreen, openSheet, back, closeAll, topbar, polaroid
 import { go, state } from './go.js';
 import * as RT from './ratings.js';
 import { ratersRowHTML, overallHTML, ratersSheet, rateSheet } from './rate.js';
-import { CRITTERS } from './critters.js';
-import { mountSearchBar } from './searchui.js';
 import { readPhotoMeta, groupPhotos, suggestPlace } from './photometa.js';
 
 const TINTS = ['#e5a93c','#8B5A2B','#486636','#3b2717','#f2cfb4','#fdae7e'];
@@ -41,62 +39,81 @@ function filterCount(f){ return f ? ['months','cats','venues','members','tagged'
 /* =========================================================
    SHELF
    ========================================================= */
-// The search bar at the top (the same one as the Map's, searchui.js; it searches every book), then the shelf:
-// Continue (your newest pages, newest first), Everything (the biggest) with Tagged beside it, a book per crew, a book
-// per kind of place you've logged (most pages first, six shown, See all for the rest), your albums, then New Album
-// and Import Roll. On the date a visit of yours happened a year (or more) ago, its page waits at the top. Every book is
-// one tap away. While you search, the results take the shelf's place.
-const KINDS_SHOWN = 6, STRIP = 10;
+// The Scrapbook tab: this month first (your crew's book, else your journal), filling up as you go; "on this day" when
+// there is one; then your books, one per crew and your journal. Search is the header's magnifier (it searches every
+// book). Older books (Tagged, a book per kind of place, albums) are behind the header's ⋮, still readable.
+const daysLeftInMonth = ()=>{ const d = new Date(), end = new Date(d.getFullYear(), d.getMonth() + 1, 0); return end.getDate() - d.getDate(); };
+// the book a visit's page lives in: a crew book you're in, else your journal
+const bookFor = e=>S.bookOfEntry(e);
 function shelf(){
   openScreen(el=>{
-    el.innerHTML = topbar({title:'Scrapbook', eyebrow:'Your books', back:false, actions:`<button class="icon-btn" id="shNew" aria-label="Log a visit">${icon('add_a_photo')}</button>`}) + `<div class="screen-body">
-        <div class="shelf-search mt8" id="shSearchHost"></div>
-        <div class="sr-out shelf-results mt16" id="shResults" hidden></div>
+    el.innerHTML = topbar({title:'Scrapbook', back:false, actions:`<button class="icon-btn" id="bkSearch" aria-label="Search your scrapbooks">${icon('search')}</button><button class="icon-btn" id="shMore" aria-label="More">${icon('more_vert')}</button>`}) + `<div class="screen-body">
         <div id="shDyn"></div>
       </div>`;
-    const results = el.querySelector('#shResults'), dyn = el.querySelector('#shDyn');
-    mountSearchBar(el.querySelector('#shSearchHost'), 'shelf', { out:results, onActive:on=>{ results.hidden = !on; dyn.hidden = on; } });
-    el.querySelector('#shNew').onclick=()=>addPhotos({});
+    const dyn = el.querySelector('#shDyn');
+    el.querySelector('#shMore').onclick = ()=>olderBooks();
     preloadBook();
     const paint=()=>{
       const sh = S.shelf(); if (!sh) return;
-      const w = S.pagesWorld(), me = S.me();
-      const everything = sh.everything, evPages = pagesOf(everything);
-      const kinds = P.kindCounts(me.id, w).filter(k=>catById(k.cat));
-      const have = S.caughtIds();
+      const w = S.pagesWorld(), crew = S.myCrew();
+      const main = (crew && sh.crews.find(b=>b.crewId===crew.id)) || sh.everything;
+      const mk = monthKey(todayISO());
+      const monthPgs = pagesOf(main).filter(p=>p.entry && monthKey(p.date)===mk);
       const ago = P.yearAgo(todayISO(), w);
-      const latest = evPages.slice(0, STRIP);
+      const books = [...sh.crews, sh.everything];
       dyn.innerHTML = `
-        ${ago ? yearAgoHTML(ago, everything) : ''}
-        ${latest.length ? `<div class="row between mt16"><h2 class="shelf-h">${icon('history')}Continue</h2><button class="link small" data-book="${esc(everything.id)}">Open${icon('chevron_right')}</button></div>
-          <div class="chip-scroll shelf-strip mt8">${latest.map((p,i)=>spreadHTML(p, everything, i)).join('')}</div>`
-        : `<div class="card-soft mt16 center" style="padding:var(--sp-4) var(--sp-3)"><div style="width:120px;margin:0 auto">${polaroidHTML({caption:'your first page', rot:-3})}</div><h3 class="h-md mt16">Every visit becomes a page</h3><p class="muted mt8">Log a place you've been and it's taped in here, photos or not.</p><button class="btn btn-gold btn-block mt16" id="shFirst">${icon('add_location_alt')}Log a visit</button></div>`}
+        ${thisMonthHTML(main, monthPgs, mk)}
+        ${ago ? yearAgoHTML(ago, bookFor(ago)) : ''}
         <h2 class="shelf-h mt24">${icon('auto_stories')}Your books</h2>
-        <div class="shelf-top mt8">
-          ${bookCardHTML(everything, evPages, 'Everything', true)}
-          ${sh.tagged ? bookCardHTML(sh.tagged, pagesOf(sh.tagged), 'Tagged') : `<div class="shelf-book ghost"><span class="sb-ghost">${icon('sell')}</span><b>Tagged</b><span class="sb-meta">When a friend tags you, the page lands here</span></div>`}
-        </div>
-        <h2 class="shelf-h mt24">${icon('groups')}Crews</h2>
-        ${sh.crews.length ? `<div class="spine-row mt8">${sh.crews.map(b=>spineHTML(b, pagesOf(b).length, w, pagesOf(b))).join('')}</div>`
-          : `<button class="shelf-book ghost wide mt8" id="shNoCrew"><span class="sb-ghost">${icon('group_add')}</span><b>Start a crew</b><span class="sb-meta">Your crew's shared visits become a book of their own</span></button>`}
-        ${kinds.length ? `<div class="row between mt24"><h2 class="shelf-h">${icon('category')}By kind</h2>${kinds.length > KINDS_SHOWN ? `<button class="link small" id="shAllKinds">See all ${kinds.length}${icon('chevron_right')}</button>` : ''}</div>
-          <div class="spine-row mt8">${kinds.slice(0, KINDS_SHOWN).map(k=>spineHTML(S.kindBook(k.cat), k.pages, w)).join('')}</div>` : ''}
-        ${sh.albums.length ? `<h2 class="shelf-h mt24">${icon('collections_bookmark')}Albums</h2><div class="spine-row mt8">${sh.albums.map(b=>spineHTML(b, pagesOf(b).length, w, pagesOf(b))).join('')}</div>` : ''}
-        <div class="btn-grid mt24 shelf-actions"><button class="btn btn-gold" id="shAlbum">${icon('library_add')}New Album</button><button class="btn btn-white" id="shImport">${icon('upload_file')}Import Roll</button></div>
-        <button class="shelf-critters mt16" id="shCritters">${icon('pets')}<span class="grow">Critters you've found</span><em>${shownN(have)}/${CRITTERS.length}</em>${icon('chevron_right')}</button>
-        <p class="row mono muted mt16" style="font-size:12px;gap:var(--sp-2);justify-content:center">${icon('verified_user')}Just me visits never appear in shared books</p>`;
-      dyn.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>openBook(b.dataset.book));
+        <div class="shelf-books mt8">${books.map(b=>bookCardHTML(b, pagesOf(b), b.kind==='crew' ? (S.myCrews().find(c=>c.id===b.crewId)?.name || coverLook(b).title) : 'Your journal')).join('')}</div>
+        ${sh.crews.length ? '' : `<button class="shelf-book ghost wide mt16" id="shNoCrew"><span class="sb-ghost">${icon('group_add')}</span><b>Start a crew</b><span class="sb-meta">Your crew's visits fill a book of their own, month by month</span></button>`}`;
+      dyn.querySelectorAll('[data-book]').forEach(x=>x.onclick=()=>openBook(x.dataset.book));
       dyn.querySelectorAll('[data-spread]').forEach(x=>x.onclick=()=>openBook(x.dataset.inbook, { pageId:x.dataset.spread }));
-      dyn.querySelector('#shAlbum').onclick=()=>bookFilters(null, {}, f=>newAlbum(f));
-      dyn.querySelector('#shImport').onclick=()=>addPhotos({});
-      const first=dyn.querySelector('#shFirst'); if (first) first.onclick=()=>go.log();
-      const nc=dyn.querySelector('#shNoCrew'); if (nc) nc.onclick=()=>go.crew();
-      const all=dyn.querySelector('#shAllKinds'); if (all) all.onclick=()=>allKinds(kinds, w);
-      dyn.querySelector('#shCritters').onclick=()=>go.critters();
+      const tm = dyn.querySelector('[data-month-book]');
+      if (tm) tm.onclick = e=>{ if (e.target.closest('[data-tm-add]')) return go.quickCheckin ? go.quickCheckin() : go.log({}); openBook(tm.dataset.monthBook, { month:tm.dataset.month }); };
+      const nc = dyn.querySelector('#shNoCrew'); if (nc) nc.onclick = ()=>go.crew();
+      const cv = dyn.querySelector('.tm-map canvas'); if (cv) hydrateSpreadMap(cv);
     };
     paint(); el._repaint=paint;
     const off=S.onChange(()=>{ if (el.isConnected) paint(); else off(); });
   }, { tab:'shelf', instant:true });
+}
+// this month, as an open spread: its name, how it's going and who's been on the left; its photos taped on the right
+function thisMonthHTML(b, pgs, mk){
+  const crew = b.kind==='crew' && S.myCrews().find(c=>c.id===b.crewId);
+  const name = crew ? crew.name : 'Your journal';
+  const photos = pgs.flatMap(p=>p.photos).slice(0, 4);
+  const places = [...new Set(pgs.map(p=>p.entry.venueId))];
+  const people = [...new Set(pgs.flatMap(p=>[p.entry.userId, ...(p.entry.taggedIds||[])]))].map(S.user).filter(Boolean);
+  const month = fmtMonth(mk).split(' ')[0], left = daysLeftInMonth();
+  const how = pgs.length ? `${plural(pgs.length,'visit')} • ${plural(places.length,'place')}` : 'Nothing yet';
+  return `<div class="tm-head mt8"><span class="eyebrow">This month • ${esc(name)}</span></div>
+    <div class="tm-spread mt8" data-month-book="${esc(b.id)}" data-month="${esc(mk)}" role="button" tabindex="0" aria-label="Open ${esc(month)} in ${esc(name)}">
+      <span class="tm-pg tm-l"><span class="tm-month">${esc(month)}</span><span class="tm-how">${how} • ${left ? plural(left,'day')+' to go' : 'last day'}</span>
+        ${places.length ? `<span class="tm-map"><canvas data-map-venues="${esc(places.slice(0, 8).join(','))}"></canvas><span class="kb-pins"></span></span>` : ''}
+        ${people.length ? `<span class="tm-faces">${avatarStack(people, 26, 6)}</span>` : ''}</span>
+      <span class="tm-pg tm-r">${photos.length ? photos.map((ph, i)=>`<span class="tm-pol tm-p${i}"><img src="${esc(S.photoURL(ph))}" alt="" loading="lazy"></span>`).join('')
+        : `<span class="tm-empty">${icon('photo_camera')}<b>${pgs.length ? 'No photos yet' : 'This month’s first page'}</b><button class="btn btn-gold btn-sm" data-tm-add="1">Check in</button></span>`}
+        <span class="tm-live"><i></i>Live</span></span>
+    </div>`;
+}
+// older books, still readable: Tagged, a book per kind of place, your albums
+function olderBooks(){
+  const sh = S.shelf(); if (!sh) return;
+  const w = S.pagesWorld(), me = S.me();
+  const kinds = P.kindCounts(me.id, w).filter(k=>catById(k.cat));
+  openSheet(body=>{
+    const row = (id, ic, name, sub)=>`<button class="person-row" data-old="${esc(id)}">${icon(ic)}<span class="pr-main"><span class="pr-name">${esc(name)}</span><span class="pr-sub">${esc(sub)}</span></span>${icon('chevron_right')}</button>`;
+    body.innerHTML = `<div class="sheet-head"><div class="grow"><h2 class="h-md">More books</h2><p class="muted small">Your scrapbook is a book per crew and your journal now. These older ways in still work.</p></div></div>
+      <div class="stack mt16">
+        ${sh.tagged ? row(sh.tagged.id, 'sell', 'Tagged', 'Visits friends tagged you on (also in your journal)') : ''}
+        ${kinds.map(k=>row(S.kindBook(k.cat).id, 'category', catById(k.cat).label, plural(k.pages, 'page'))).join('')}
+        ${sh.albums.map(b=>row(b.id, 'collections_bookmark', coverLook(b).title || 'Album', plural(pagesOf(b).length, 'page'))).join('')}
+        <button class="person-row" data-old-import="1">${icon('upload_file')}<span class="pr-main"><span class="pr-name">Add past visits from your photos</span><span class="pr-sub">Import Roll</span></span>${icon('chevron_right')}</button>
+      </div>`;
+    body.querySelectorAll('[data-old]').forEach(x=>x.onclick=()=>{ back(); setTimeout(()=>openBook(x.dataset.old), 260); });
+    body.querySelector('[data-old-import]').onclick=()=>{ addPhotos({}); back(); };   // the picker opens from the tap itself
+  });
 }
 // a book on the shelf: its cover, its name, how many pages and the date of the newest
 const shortDate = d => d ? fmtDate(d, { day:'numeric', month:'short' }) : '';
@@ -106,15 +123,6 @@ function bookCardHTML(b, pages, label, big){
     <span class="sb-cover"><span class="sb-cover-in">${coverHTML(b, st.pages)}</span></span>
     <b>${esc(label)}</b><span class="sb-meta">${plural(st.pages,'page')}${st.latest?` • ${esc(shortDate(st.latest))}`:''}</span></button>`;
 }
-// a spine: the book's colour and texture, its kind's icon, its name down the spine, page count and newest date
-function spineHTML(b, n, w, pages){
-  const look = coverLook(b), st = P.bookStats(pages || pagesOf(b)), c = catById(look.pin) || CATEGORIES[0];
-  if (b.kind==='crew'){ const crew = S.myCrews().find(x=>x.id===b.crewId); if (crew && (!b.title || b.title===`${crew.name} Scrapbook`)) look.title = crew.name; }
-  const light = ['#f2cfb4','#fdae7e','#e5a93c'].includes(look.tint);
-  return `<button class="spine ${esc(b.texture||'cloth')}${light?' light':''}" data-book="${esc(b.id)}" style="--tint:${esc(look.tint)}" aria-label="${esc(look.title)}: ${plural(n,'page')}${st.latest?`, newest ${esc(shortDate(st.latest))}`:''}">
-    <span class="sp-ico">${iconSvg(c.id, light ? '#3b2717' : '#fff')}</span><span class="sp-title">${esc(look.title)}</span>
-    <span class="sp-n">${n}<i>${n===1?'page':'pages'}</i></span>${st.latest ? `<span class="sp-d">${esc(shortDate(st.latest))}</span>` : ''}</button>`;
-}
 // "A year ago today": the page waits at the top of the shelf
 function yearAgoHTML(e, everything){
   const v = S.venue(e.venueId), ph = S.photos({ entryId:e.id })[0], years = +todayISO().slice(0,4) - +e.date.slice(0,4);
@@ -122,41 +130,12 @@ function yearAgoHTML(e, everything){
     <span class="ya-img">${ph ? `<img src="${esc(S.photoURL(ph))}" alt="" loading="lazy">` : postageHTML(v ? M.primaryCat(v) : 'coffee', e.date, 54)}</span>
     <span class="grow"><span class="eyebrow">${years === 1 ? 'A year ago today' : `${years} years ago today`}</span><b class="trunc">${esc(v?.name || 'A day out')}</b><span class="hand">${esc(fmtDate(e.date, { day:'numeric', month:'long', year:'numeric' }))}</span></span>${icon('chevron_right')}</button>`;
 }
-function allKinds(kinds, w){
-  openSheet(body=>{
-    body.innerHTML = `<div class="sheet-head"><div class="grow"><h2 class="h-md">Books by kind</h2><span class="hand">${plural(kinds.length, 'kind')} of place you've logged</span></div></div>
-      <div class="spine-row wrap mt8">${kinds.map(k=>spineHTML(S.kindBook(k.cat), k.pages, w)).join('')}</div>`;
-    body.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{ back(); setTimeout(()=>openBook(b.dataset.book), 260); });
-  });
-}
-// how many of the street critters you've found (landmark ones are a bonus)
-const shownN = have=>CRITTERS.filter(c=>have.has(c.id)).length;
-// a small card for a page: its first photo, or its place's stamp
-function spreadHTML(pg, b, i){
-  const v=venueOfPage(pg), e=pg.entry, me=S.me(), ph=pg.photos[0];
-  const cat=v?M.primaryCat(v):'coffee';
-  return `<button class="spread-card" data-spread="${esc(pg.id)}" data-inbook="${esc(b.id)}"><span class="tape ${i%2?'green':''}"></span>
-    <span class="sp-img${ph?'':' sp-stamp'}">${ph?`<img src="${esc(S.photoURL(ph))}" alt="" loading="lazy">`:postageHTML(cat, pg.date, 64)}<span class="pol-badge light sp-badge" title="${esc(v?.name||'')}, ${esc(zoneLabel(v?.zone))}">${esc(v?.name||zoneLabel(v?.zone))}</span></span>
-    <h4 class="trunc">${esc((ph&&ph.caption)||v?.name||'Memory')}</h4>
-    ${e&&e.notes?`<span class="hand trunc">"${esc(e.notes)}"</span>`:`<span class="hand">${esc(e && e.userId!==me.id ? (S.user(e.userId)?.name||'') : 'you')}</span>`}
-    <span class="sp-foot"><span>${fmtDate(pg.date,{day:'numeric',month:'short'})}</span>${e&&e.rating?`<span class="mono" style="color:var(--green);font-weight:700">★${e.rating}</span>`:''}</span>
-  </button>`;
-}
 function describeFilter(f){
   f=f||{}; const bits=[];
   if (f.cats&&f.cats.length) bits.push(f.cats.map(c=>catById(c)?.label).join(', '));
   if (f.months&&f.months.length) bits.push(f.months.map(fmtMonth).join(', '));
   if (f.venues&&f.venues.length) bits.push(plural(f.venues.length,'place'));
   return bits.join(' • ') || 'Every page';
-}
-function newAlbum(filter){
-  openSheet(body=>{
-    body.innerHTML = `<h2 class="h-md">Name your album</h2><p class="muted mt4">${esc(describeFilter(filter))}</p>
-      <input class="input mt16" id="alN" maxlength="40" placeholder="e.g. Karak Runs ${new Date().getFullYear()}">
-      <button class="btn btn-gold btn-block mt16" id="alS">${icon('library_add')}Create album</button>`;
-    const n=body.querySelector('#alN'); setTimeout(()=>n.focus(),300);
-    body.querySelector('#alS').onclick=()=>{ const a=S.addAlbum({title:n.value.trim()||'New album', filter}); back(); toast('Album created'); setTimeout(()=>coverScreen(a.id), 280); };
-  });
 }
 go.shelf = shelf;
 
@@ -253,7 +232,23 @@ const photoIdsOf = (pgs, id) => (pgs.find(p=>p.photos.some(x=>x.id===id)) || { p
    and the filter ---------- */
 const VIEW_KEY = 'koko-book-view';
 const viewPref = ()=>{ try{ return localStorage.getItem(VIEW_KEY)==='list' ? 'list' : 'book'; }catch(_){ return 'book'; } };
-const EYEBROW = { crew:'Crew scrapbook', tagged:'Tagged scrapbook', kind:'Kind book', album:'Album', personal:'Everything' };
+const EYEBROW = { crew:'Crew scrapbook', tagged:'Tagged scrapbook', kind:'Kind book', album:'Album', personal:'Just me and tagged' };
+// the open book's header: its name, Share and ⋮ (cover, search); under it, the months to jump between, newest first
+function pagesHead(b, pgs){
+  const months = [...new Set(pgs.map(p=>monthKey(p.date)).filter(Boolean))].reverse();
+  return topbar({ title:coverLook(b).title || b.title, eyebrow:EYEBROW[b.kind] || 'Scrapbook', profile:false,
+    actions:`<button class="icon-btn" id="bkShare" aria-label="Share">${icon('share')}</button><button class="icon-btn" id="bkMenu" aria-label="More">${icon('more_vert')}</button>` }) +
+    (months.length > 1 ? `<div class="kb-months" role="tablist" aria-label="Months">${months.map(mk=>`<button type="button" class="kb-month" role="tab" data-month="${esc(mk)}">${esc(fmtMonth(mk))}</button>`).join('')}</div>` : '');
+}
+function bookMenu(b){
+  openSheet(body=>{
+    body.innerHTML = `<h2 class="h-md">${esc(coverLook(b).title || b.title)}</h2><div class="stack mt16">
+      <button class="person-row" data-bm="search">${icon('search')}<span class="pr-main"><span class="pr-name">Search your scrapbooks</span><span class="pr-sub">Places, people, dishes, months</span></span></button>
+      <button class="person-row" data-bm="cover">${icon('palette')}<span class="pr-main"><span class="pr-name">Cover</span><span class="pr-sub">Photo, colour and name</span></span></button></div>`;
+    body.querySelector('[data-bm="search"]').onclick = ()=>{ back(); setTimeout(()=>go.scrapbookSearch && go.scrapbookSearch(), 260); };
+    body.querySelector('[data-bm="cover"]').onclick = ()=>{ back(); setTimeout(()=>coverScreen(b.id), 260); };
+  });
+}
 function bookHead(b, view, mode, nf){
   return topbar({ title:coverLook(b).title || b.title, eyebrow:EYEBROW[b.kind] || 'Scrapbook', profile:false,
     actions:`<button class="icon-btn" id="bkSearch" aria-label="Search scrapbooks">${icon('search')}</button><button class="icon-btn" id="bkCover" aria-label="Customise cover">${icon('palette')}</button><button class="icon-btn" id="bkShare" aria-label="Share">${icon('share')}</button>` }) +
@@ -266,7 +261,7 @@ function bookHead(b, view, mode, nf){
 // Book (turned page by page, the default) or List (the feed), remembered on this phone
 function openBook(bookId, opts){
   opts = opts || {};
-  return (opts.view || viewPref()) === 'list' ? openFeed(bookId, opts) : openPages(bookId, opts);
+  return openPages(bookId, opts);           // one way to look: the book, by month (the list view is gone from the screen)
 }
 function switchView(bookId, view, st){
   try{ localStorage.setItem(VIEW_KEY, view); }catch(_){}
@@ -393,12 +388,11 @@ function openPages(bookId, opts){
       view && view.destroy();
       pgs = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' && !filterCount(filter) ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null);
       const nf = filterCount(filter);
-      el.innerHTML = bookHead(b, 'book', mode, nf) + `<div class="kb-stage" id="kbStage"></div>
+      el.innerHTML = pagesHead(b, pgs) + `<div class="kb-stage" id="kbStage"></div>
         ${pgs.length ? pagerHTML() : ''}`;
-      bindSeg(el, 'bmode', v=>{ mode = v; paint(); });
-      bindSeg(el, 'bview', v=>{ if (v==='list') switchView(b.id, 'list', { mode, filter }); });
-      el.querySelector('#bkFilter').onclick = ()=>bookFilters(b, filter, f=>{ filter = f; paint(); });
-      el.querySelector('#bkCover').onclick = ()=>coverScreen(b.id);
+      el.querySelector('#bkMenu').onclick = ()=>bookMenu(b);
+      // a month: its first page
+      el.querySelectorAll('[data-month]').forEach(x=>x.onclick = ()=>{ const k = pgs.findIndex(p=>monthKey(p.date)===x.dataset.month); if (k >= 0 && view) view.turnTo(k); });
       el.querySelector('#bkShare').onclick = ()=>{ const pg = view && pgs[view.index]; shareSheet(pg && pg.spread ? { book:b, spread:pg.spread, side:pg.side } : pg && pg.entry ? { book:b, pg, n:view.index+1 } : { book:b, html:coverHTML(b, pgs.length) }); };
       const stage = el.querySelector('#kbStage'), wand = el.querySelector('#kbWand') || document.createElement('button');
       const count = el.querySelector('.kb-count'), slide = el.querySelector('[data-kb="slide"]');
@@ -408,6 +402,9 @@ function openPages(bookId, opts){
         if (slide) slide.value = Math.max(0, Math.min(pgs.length, i+1));
         const pg = pgs[i];
         if (pg) rememberPage(b.id+'|'+mode, pg.id);
+        // the month strip follows the page you're on
+        const mk = pg ? monthKey(pg.date) : null;
+        el.querySelectorAll('[data-month]').forEach(x=>{ const on = x.dataset.month === mk; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); if (on) x.scrollIntoView({ block:'nearest', inline:'center' }); });
         wand.hidden = !(pg && (pg.entry || (pg.spread && !pg.spread.dropped)));
         el.querySelector('[data-kb="prev"]') && (el.querySelector('[data-kb="prev"]').disabled = i < 0);
         el.querySelector('[data-kb="next"]') && (el.querySelector('[data-kb="next"]').disabled = i >= pgs.length);
@@ -437,7 +434,10 @@ function openPages(bookId, opts){
     addEventListener('keydown', key);
     // repaint when something changes (a new page, a crewmate's edit), staying on the same page
     const off = S.onChange(w=>{ if (!el.isConnected){ off(); view && view.destroy(); return; } if (['entries','photos','pages','sync','books','ratings'].includes(w)) paint(view ? view.index : undefined); });
-    const at = opts.pageId ? (()=>{ const i = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null).findIndex(p=>p.id===opts.pageId || (p.entry && opts.pageId.endsWith('|'+p.entry.id))); return i >= 0 ? i : undefined; })() : undefined;
+    // opened at a month (this month, from the Scrapbook tab): its newest page, so the month just added is in view
+    const order0 = ()=>bookOrder(pagesOf(b, filter), mode, b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null);
+    const atMonth = opts.month ? (()=>{ const o = order0(); let k = -1; o.forEach((p, i)=>{ if (p.entry && monthKey(p.date)===opts.month) k = i; }); return k >= 0 ? k : undefined; })() : undefined;
+    const at = atMonth !== undefined ? atMonth : opts.pageId ? (()=>{ const i = bookOrder(pagesOf(b, filter), mode, b.kind==='crew' ? S.spreadsOf(S.myCrews().find(c=>c.id===b.crewId)) : null).findIndex(p=>p.id===opts.pageId || (p.entry && opts.pageId.endsWith('|'+p.entry.id))); return i >= 0 ? i : undefined; })() : undefined;
     // the monthly drop: open on the page before the spread, turn onto it, then the share card slides up
     requestAnimationFrame(()=>{
       if (!opts.dropSpread) return paint(at);

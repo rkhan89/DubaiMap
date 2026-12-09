@@ -1985,3 +1985,36 @@ body.nav-b .peek{padding-bottom:calc(var(--sp-3) + var(--plus-clear));}
 .sugg-src{font-size:12px;color:var(--ink-3);overflow-wrap:anywhere;}
 .sugg-act{display:flex;gap:var(--sp-2);margin-left:auto;}
 .sugg-act .btn{min-height:44px;}
+
+/* =========================================================
+   Scrapbook tab (redesign step 1): this month, open on top; then one book per crew and your journal
+   ========================================================= */
+.tm-head{display:flex;align-items:center;justify-content:space-between;}
+.tm-spread{position:relative;display:flex;height:268px;border-radius:6px;cursor:pointer;box-shadow:0 0 0 1px #1d1712, 0 8px 22px rgba(60,40,20,.18);color:#1d1712;}
+.tm-pg{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 12px;overflow:hidden;background:#fffdf8;}
+.tm-l{border-radius:6px 0 0 6px;background:linear-gradient(90deg,#fffdf8 84%,#f1e9dc);}
+.tm-r{border-radius:0 6px 6px 0;background:linear-gradient(270deg,#fffdf8 88%,#f1e9dc);}
+.tm-month{font-family:var(--f-script);font-size:42px;line-height:.85;}
+.tm-how{font-size:12px;line-height:1.3;color:#6c6258;}
+.tm-map{position:relative;display:block;height:92px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px #d6cdbd;}
+.tm-map canvas{display:block;width:100%;height:100%;}
+.tm-map .kb-pins{inset:0;}
+.tm-map .kb-pins i{width:16px;height:16px;margin:-8px 0 0 -8px;font-size:9px;}
+.tm-faces{margin-top:auto;}
+.tm-pol{position:absolute;background:#fff;padding:4px 4px 12px;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+.tm-pol img{display:block;width:72px;height:64px;object-fit:cover;}
+.tm-pol::before{content:"";position:absolute;top:-7px;left:50%;width:38px;height:13px;margin-left:-19px;background:rgba(232,169,43,.55);transform:rotate(-3deg);}
+.tm-p0{left:8px;top:12px;transform:rotate(-4deg);}
+.tm-p1{right:8px;top:26px;transform:rotate(5deg);}
+.tm-p2{left:12px;top:128px;transform:rotate(3deg);}
+.tm-p3{right:10px;top:140px;transform:rotate(-5deg);}
+.tm-empty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:13px;color:#4b4239;}
+.tm-empty .ms{font-size:28px;color:#895029;}
+.tm-live{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;gap:3px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--crew);color:#fff;font-size:11px;font-weight:700;}
+.tm-live .ms{font-size:9px;}
+.shelf-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);}
+/* the open book: months to jump between */
+.kb-months{display:flex;gap:var(--sp-2);padding:var(--sp-1) var(--gutter) var(--sp-2);overflow-x:auto;scrollbar-width:none;}
+.kb-months::-webkit-scrollbar{display:none;}
+.kb-month{flex:none;min-height:44px;padding:0 var(--sp-3);border-radius:999px;background:var(--sc);color:var(--ink-2);font-weight:650;font-size:14px;white-space:nowrap;}
+.kb-month.on{background:var(--ink);color:var(--surface);}

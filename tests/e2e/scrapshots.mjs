@@ -28,16 +28,16 @@ for (const theme of ['light', 'dark']){
     S.venues().slice(0, 9).forEach((v, i)=>S.addEntry({ venueId:v.id, rating:3 + (i % 3), notes:i % 2 ? 'Back again for the karak' : '', date:`2026-${String(9 + (i % 3)).padStart(2, '0')}-${String(3 + i * 2).padStart(2, '0')}`, crewIds:[S.myCrew().id], createdAt:Date.now() - (i + 1) * 864e5 * 6 }));
     S.flush(); });
   await run('02-shelf', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); }, 1500, true);
-  await run('03-book-everything', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().everything.id, { view:'book' }); }, 3500);
-  await run('04-book-crew', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'book' }); }, 3500);
-  await run('05-list-crew', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list' }); }, 2500, true);
-  await run('06-list-by-place', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list', mode:'place' }); }, 2500);
-  await run('07-filters', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'list' }); await new Promise(r=>setTimeout(r, 1500)); document.querySelector('#bkFilter').click(); }, 1200);
+  await run('03-book-journal', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().everything.id); }, 3500);
+  await run('04-book-crew', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); }, 3500);
+  await run('05-this-month-open', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); await new Promise(r=>setTimeout(r, 1200)); document.querySelector('[data-month-book]').click(); }, 3500);
+  await run('06-book-menu', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 2500)); document.querySelector('#bkMenu').click(); }, 1200);
+  await run('07-older-books', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); await new Promise(r=>setTimeout(r, 1200)); document.querySelector('#shMore').click(); }, 1200);
   await run('08-cover', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.cover(S.shelf().everything.id); }, 1500, true);
-  await run('09-decorate', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id, { view:'book' }); await new Promise(r=>setTimeout(r, 3000)); const w = document.querySelector('.kb-wand, [aria-label*="ecorate"], [data-decorate], .book-wand'); w && w.click(); }, 1500);
-  await run('10-new-album', async ()=>{ document.querySelector('#nav [data-tab="shelf"]').click(); await new Promise(r=>setTimeout(r, 1200)); document.querySelector('#shAlbum').click(); }, 1200);
+  await run('09-decorate', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); go.book(S.shelf().crews[0].id); await new Promise(r=>setTimeout(r, 3000)); const w = document.querySelector('.kb-wand, [aria-label*="ecorate"], [data-decorate], .book-wand'); w && w.click(); }, 1500);
+  await run('10-old-kind-book', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const P = await import('/pages.js'); const k = P.kindCounts(S.me().id, S.pagesWorld())[0]; go.book(S.kindBook(k.cat).id); }, 3000);
   await run('11-page-viewer', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const ph = S.photos({})[0]; go.viewer([ph.id], 0); }, 1400);
-  await run('12-tagged-empty', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const t = S.shelf().tagged; t ? go.book(t.id, { view:'list' }) : null; }, 2000);
+  await run('12-tagged-empty', async ()=>{ const S = await import('/store.js'), { go } = await import('/go.js'); const t = S.shelf().tagged; t ? go.book(t.id) : null; }, 2000);
   await p.close();
 }
 await b.close();

@@ -147,7 +147,7 @@ export function spreadPageHTML(sp, side, ctx){
   </article>`;
 }
 // fit every pin of a month on the map crop: the closest zoom where they all show
-function hydrateSpreadMap(cv){
+export function hydrateSpreadMap(cv){
   const vs = cv.dataset.mapVenues.split(',').map(id=>S.venue(id)).filter(Boolean);
   const pins = cv.parentElement.querySelector('.kb-pins');
   if (!vs.length) return;
@@ -191,7 +191,9 @@ const LIGHT_TINTS = ['#f2cfb4','#fdae7e','#e5a93c'];
 // a kind book's automatic cover: its stamp colour and icon
 export function coverLook(b){
   if (b.kind==='kind'){ const c = catById(b.cat) || CATEGORIES[0]; return { tint:b.tint || c.color, title:b.title || c.label, pin:b.pin || c.id }; }
-  return { tint:b.tint || '#8B5A2B', title:b.title, pin:b.pin || 'coffee' };
+  // your own book is your journal (it was "Koko • Vol. 1"; a name you chose stays)
+  const journal = b.kind==='personal' && (!b.title || / • Vol\. 1$/.test(b.title));
+  return { tint:b.tint || '#8B5A2B', title:journal ? 'Your journal' : b.title, pin:b.pin || 'coffee' };
 }
 export function coverHTML(b, count, photos){
   const look = coverLook(b);

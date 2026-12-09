@@ -92,28 +92,18 @@ export default async function searchE2E(h){
     if (!sug.length) throw new Error('no suggestions');
     await close();
   });
-  await step('the Shelf: the same bar at the top, then Continue (the newest pages), then the books (Everything first); no magnifier', async ()=>{
+  await step('the Shelf: a magnifier in the header (no bar taking up the top), this month, then the books', async ()=>{
     await h.js(async ()=>{ const { go } = await import('/go.js'); go.shelf(); }); await h.sleep(900);
-    const r = await h.js(()=>{ const s = document.querySelector('.screen.in:last-of-type'); const bar = s.querySelector('#shSearchHost .ksearch-bar'), books = s.querySelector('.shelf-top'), strip = s.querySelector('.shelf-strip');
-      return { bar:!!bar, mag:!!s.querySelector('#shSearch'), order: bar && books && strip ? bar.getBoundingClientRect().top < strip.getBoundingClientRect().top && strip.getBoundingClientRect().top < books.getBoundingClientRect().top : false,
-        books:[...s.querySelectorAll('.shelf-book b')].map(c=>c.innerText.trim()), critters:!!s.querySelector('#shCritters'), buttons:!!s.querySelector('#shAlbum') && !!s.querySelector('#shImport') }; });
+    const r = await h.js(()=>{ const s = document.querySelector('.screen.in:last-of-type');
+      return { bar:!!s.querySelector('#shSearchHost'), mag:!!s.querySelector('#bkSearch'), month:!!s.querySelector('.tm-spread'), books:[...s.querySelectorAll('.shelf-book b')].map(c=>c.innerText.trim()) }; });
     await h.shot('sr-shelf');
-    if (!r.bar || r.mag || !r.order || !r.buttons || r.books[0] !== 'Everything' || !r.critters) throw new Error(JSON.stringify(r));
+    if (r.bar || !r.mag || !r.month || !r.books.includes('Your journal')) throw new Error(JSON.stringify(r));
   });
-  await step('the latest pages are Everything’s; Critters opens its own screen', async ()=>{
-    const books = await h.js(()=>[...new Set([...document.querySelectorAll('.screen.in:last-of-type .shelf-strip [data-spread]')].map(x=>x.dataset.inbook))]);
-    const personal = await h.js(async ()=>{ const S=await import('/store.js'); return S.books().find(b=>b.kind==='personal').id; });
-    if (books.length !== 1 || books[0] !== personal) throw new Error(JSON.stringify({ books }));
-    await h.js(()=>document.querySelector('#shCritters').click()); await h.sleep(800);
-    if (!/Critters/.test(await h.js(()=>document.querySelector('.screen.in:last-of-type')?.innerText || ''))) throw new Error('critters');
-    await h.js(()=>history.back()); await h.sleep(600);
-  });
-  await step('search on the Shelf: results replace the grid; a card opens its scrapbook page', async ()=>{
-    await type('#shSearchHost .ksearch-q', 'pasta');
-    const r = await h.js(()=>({ grid:!document.querySelector('#shDyn').hidden, res:!document.querySelector('#shResults').hidden }));
+  await step('search from the Shelf: results in a sheet; a card opens its scrapbook page', async ()=>{
+    await h.js(()=>document.querySelector('.screen.in:last-of-type #bkSearch').click()); await h.sleep(600);
+    await type('.sheet .ksearch-q', 'pasta');
     await h.shot('sr-shelf-search');
-    if (r.grid || !r.res) throw new Error(JSON.stringify(r));
-    await h.js(id=>document.querySelector(`#shResults [data-v="${id}"]`).click(), ids.v); await h.sleep(1200);
+    await h.js(id=>document.querySelector(`.sheet .ss-out [data-v="${id}"]`).click(), ids.v); await h.sleep(1200);
     const t = await h.js(()=>document.querySelector('.screen.in:last-of-type')?.innerText || '');
     if (!/Trattoria del Porto/.test(t)) throw new Error(t.slice(0, 100));
     await close();
@@ -137,7 +127,8 @@ export default async function searchE2E(h){
     fs.writeFileSync(path.join(dir, 'b.jpg'), withExif('2026:09:20 13:40:00', 25.0807, 55.1402));
     fs.writeFileSync(path.join(dir, 'c.jpg'), src);
     await h.js(async ()=>{ const { go } = await import('/go.js'); go.shelf(); }); await h.sleep(900);
-    const [chooser] = await Promise.all([h.page.waitForFileChooser({ timeout:4000 }), h.js(()=>document.querySelector('.screen.in:last-of-type #shImport').click())]);
+    await h.js(()=>document.querySelector('.screen.in:last-of-type #shMore').click()); await h.sleep(700);
+    const [chooser] = await Promise.all([h.page.waitForFileChooser({ timeout:4000 }), h.js(()=>document.querySelector('.sheet [data-old-import]').click())]);
     await chooser.accept(['a.jpg', 'b.jpg', 'c.jpg'].map(f=>path.join(dir, f))); await h.sleep(2500);
     const r = await h.js(()=>({ text:document.querySelector('.sheet')?.innerText || '', groups:document.querySelectorAll('.roll-group').length, use:!!document.querySelector('[data-use]') }));
     await h.shot('sr-import-roll');
