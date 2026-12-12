@@ -22,6 +22,7 @@ Plain HTML/CSS/JS (ES modules), no build step. Live: https://dubai-bites-pi.verc
 | `onboarding.js` | Welcome, sign-in, handle, avatar, share default, crew setup, import (frames 1-8). |
 | `crew.js` | Crew screen, crew of one, invite link landing (frames 6, 9, 10). |
 | `place.js` | Place sheet and Log a Place (frames 13, 14). |
+| `listimport.js`, `takeout.js` | Import a Google Maps list: a Takeout list file (Saved/<list>.csv or Saved Places.json) or pasted names, matched against the map and the place listing, added as want-to-trys after you choose who they're for. |
 | `placesview.js` | The Places record on List: filters, sorting, rows. |
 | `placefields.js` | Place details rules shared by the app and the server: Instagram handles, websites, phone numbers, addresses, where a value came from. |
 | `book.js` | Photobook: shelf, cover, open book, filters, viewer, add photos (frames 15-22). |

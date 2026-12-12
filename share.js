@@ -71,7 +71,8 @@ export function addFromLink(prefill, shared, inboxId){
         <div id="shStatus" class="mt24">${status||''}</div>
         <div class="share-sources mt24">
           <p class="muted small">Works with Google Maps links, place names and TikTok captions. Instagram doesn't let apps read posts: paste the caption or the name instead.</p>
-          ${isIOS() ? `<button class="link small mt8" id="shIos">${icon('ios_share')} On iPhone? Share straight to ${esc(APP.name)}</button>` : ''}</div>
+          ${isIOS() ? `<button class="link small mt8" id="shIos">${icon('ios_share')} On iPhone? Share straight to ${esc(APP.name)}</button>` : ''}
+          <button class="link small mt8" id="shList">${icon('format_list_bulleted')} Import a whole Google Maps list</button></div>
       </div>`;
       const inp = el.querySelector('#shIn');
       // read the clipboard only when you tap Paste
@@ -82,6 +83,7 @@ export function addFromLink(prefill, shared, inboxId){
       el.querySelector('#shGo').onclick = ()=>run(inp.value);
       const ib = el.querySelector('#shInbox'); if (ib) ib.onclick = ()=>inboxScreen();
       const io = el.querySelector('#shIos'); if (io) io.onclick = ()=>iphoneShortcut();
+      el.querySelector('#shList').onclick = ()=>go.importList && go.importList();
       inp.addEventListener('keydown', e=>{ if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); run(inp.value); } });
     };
     const run = async (value)=>{
@@ -242,10 +244,12 @@ function needsPlace(res, src, ctx){
         : named.length ? `<p class="muted mb16">The caption mentions ${esc(named.join(' and '))}. Search to find it on the map, or add it yourself.</p>` : ''}
       ${local.length ? `<div class="eyebrow mt16">Already on your map</div><div class="stack mt8">${local.map(v=>{ const z=MAP.zoneById(v.zone), cat=catById((v.categories||[])[0]); return `<button class="search-result" data-v="${v.id}"><span class="sr-ico">${cat?iconSvg(cat.id,cat.color):icon('storefront')}</span><span class="grow"><b class="trunc" style="display:block">${esc(v.name)}</b><span class="muted small">${esc(z?z.label:'')}</span></span>${icon('chevron_right')}</button>`; }).join('')}</div>` : ''}
       <label class="search mt16">${icon('search')}<input id="npQ" value="${esc(q)}" placeholder="Place name" autocomplete="off"></label>
+      ${res.parsed && res.parsed.kind==='list' ? `<button class="btn btn-gold btn-block mt16" id="npList">${icon('format_list_bulleted')}Import a Google Maps list</button>` : ''}
       <div class="btn-grid mt16"><button class="btn btn-soft" id="npSelf">${icon('edit_location_alt')}Add it myself</button><button class="btn btn-gold" id="npGo">${icon('search')}Search</button></div>
       ${res.state==='offline' ? '' : laterHTML(ctx)}`;
     bindLater(body, src, ctx);
     const inp = body.querySelector('#npQ');
+    const nl = body.querySelector('#npList'); if (nl) nl.onclick = ()=>{ closeAll(); setTimeout(()=>go.importList && go.importList(), 80); };
     body.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ back(); setTimeout(()=>confirmPlace({ venueId:b.dataset.v }, src, ctx), 60); });
     body.querySelector('#npGo').onclick = async ()=>{
       const v = inp.value.trim(); if (!v) return toast('Type the place name');

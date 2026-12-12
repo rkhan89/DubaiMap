@@ -84,7 +84,7 @@ const zoneWords = id => { const a = AREAS.find(x=>x.id===id); return a ? [a.name
 
 const MSG = {
   directions: 'That’s a directions link. Share the place itself (open the place, then Share).',
-  list: 'That’s a saved list. Share one place at a time.',
+  list: 'That’s a saved list. To bring in the whole list, use Import a Google Maps list.',
   unreadable: 'We couldn’t read that link. Type the place name and we’ll find it.',
   instagram: 'Instagram doesn’t let apps read posts. Paste the caption or type the place name.',
   other: 'We can’t read links from that site. Paste the caption or type the place name.',
