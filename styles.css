@@ -2100,3 +2100,9 @@ body.nav-b .peek{padding-bottom:calc(var(--sp-3) + var(--plus-clear));}
 .kb-months::-webkit-scrollbar{display:none;}
 .kb-month{flex:none;min-height:44px;padding:0 var(--sp-3);border-radius:999px;background:var(--sc);color:var(--ink-2);font-weight:650;font-size:14px;white-space:nowrap;}
 .kb-month.on{background:var(--ink);color:var(--surface);}
+
+/* Import a Google Maps list (listimport.js): a row is a tickable match, with a kind picker for new places */
+.li-row{display:flex;flex-direction:column;gap:var(--sp-2);}
+.li-row.off .search-result{opacity:.6;}
+.li-row .search-result{cursor:pointer;}
+.li-kind{min-height:40px;padding:var(--sp-2) var(--sp-3);font-size:14px;}

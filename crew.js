@@ -190,6 +190,7 @@ function crewScreen(){
             <div class="pr-sub">@${esc(u.handle)} • ${plural(M.placesPinned(u.id),'place')} pinned</div></div>
             ${isMe?`<span class="ms" style="color:var(--outline)">${isOwner?'local_police':'person'}</span>`:`<button class="icon-btn" data-member="${u.id}" aria-label="Manage ${esc(u.name||u.handle)}">${icon('more_horiz')}</button>`}</div>`;
         }).join('')}</div>
+        <button class="btn btn-ghost btn-block mt24" id="cList">${icon('format_list_bulleted')}Add places from a Google Maps list</button>
         <div class="note mt24">${icon('tips_and_updates')}<span>Every pin added by members shows automatically on your shared map. ${owner?'Only you (Owner) can remove members.':'Only the owner can remove members.'}</span></div>
         <button class="btn btn-danger btn-block mt24" id="cLeave">${icon('logout')}Leave ${esc(crew.name)}</button>
         <p class="center mono muted mt16" style="font-size:12px">You'll keep your own saved places, but shared pins will be unlinked.</p>
@@ -200,6 +201,7 @@ function crewScreen(){
       el.querySelector('#cInv').onclick=()=>sendInvite(crew);
       if (go.bindEventsCard) go.bindEventsCard(el, paint);
       const more=el.querySelector('#cMore'); if (more) more.onclick=()=>crewSetup({});
+      el.querySelector('#cList').onclick=()=>go.importList && go.importList();
       el.querySelectorAll('.person-row [data-profile]').forEach(b=>b.onclick=()=>go.profile(b.dataset.profile));
       if (owner){ const t=el.querySelector('#cnm').parentElement; t.style.cursor='pointer'; t.onclick=()=>editCrew(crew, paint); }
       el.querySelectorAll('[data-member]').forEach(b=>b.onclick=()=>memberMenu(S.user(b.dataset.member), owner, paint));
@@ -233,6 +235,7 @@ function crewScreen(){
           <div id="soErr"></div>
           <button class="btn btn-soft btn-block mt16" id="soJoin">Join their crew ${icon('arrow_forward')}</button>
         </div>
+        ${crew?`<button class="btn btn-ghost btn-block mt16" id="soList">${icon('format_list_bulleted')}Fill the map from a Google Maps list</button>`:''}
         ${APP.sampleCrew?`<button class="btn btn-ghost btn-block mt16" id="soDemo">${icon('diversity_3')}Preview with a sample crew</button>`:''}
         <p class="row center mt16 muted" style="justify-content:center">${icon('eco')} You can always explore solo and invite friends whenever you're ready.</p>
       </div>`;
@@ -245,6 +248,7 @@ function crewScreen(){
         if (r.error){ el.querySelector('#soErr').innerHTML = r.error==='max' ? `<div class="alert warn mt16">${icon('groups')}<div><b>You're in ${APP.crewsPerPerson} crews</b>Leave one to join another.</div></div>` : r.error==='full' ? `<div class="alert warn mt16">${icon('lock')}<div><b>Crew is full</b>They've reached ${APP.crewMax} members.</div></div>` : `<div class="alert mt16">${icon('priority_high')}<div><b>Invalid crew code</b>That code isn't a crew${!S.cloud?' on this phone yet (accounts aren’t live)':''}.</div></div>`; return; }
         toast(`Welcome to ${r.crew.name}!`); go.refresh(); paint();
       };
+      const sl=el.querySelector('#soList'); if (sl) sl.onclick=()=>go.importList && go.importList();
       const d=el.querySelector('#soDemo'); if (d) d.onclick=async()=>{ await S.setDemo(true); toast('Sample crew added'); go.refresh(); paint(); };
     };
     paint();

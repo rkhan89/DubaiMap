@@ -19,6 +19,7 @@ import './book.js';
 import { primeBadges } from './badges.js';
 import './profile.js';
 import './share.js';
+import './listimport.js';
 import { prefs, setPref } from './prefs.js';
 import { placesHTML, bindPlaces } from './placesview.js';
 import { takeSharedPlace, openSharedPlace, eventSheet } from './events.js';
