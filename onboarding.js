@@ -133,7 +133,10 @@ function emailStep(){
       if (!S.cloud) return codeStep(v);
       btn.disabled=true; btn.innerHTML='Sending…';
       try{ await S.sendCode(v); codeStep(v); }
-      catch(e){ toast(/rate|seconds|too many/i.test(e.message||'') ? 'Too many codes just now. Wait a minute and try again.' : 'Couldn’t send the code. Check your connection and try again.'); }
+      // the server answered but couldn't send (its mail sender failed): saying "check your connection" would be wrong
+      catch(e){ toast(/rate|seconds|too many/i.test(e.message||'') ? 'Too many codes just now. Wait a minute and try again.'
+        : (e && e.status >= 500) || /sending|smtp|email/i.test(e && e.message || '') ? 'We couldn’t email a code just now. Try Google sign-in, or try again later.'
+        : 'Couldn’t send the code. Check your connection and try again.'); }
       finally{ btn.disabled=false; btn.innerHTML=`Send my code ${icon('arrow_forward')}`; }
     };
     el.querySelector('#eGo').onclick=go2; inp.addEventListener('keydown', e=>{ if (e.key==='Enter') go2(); });
