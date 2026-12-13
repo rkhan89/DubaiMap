@@ -1,7 +1,7 @@
-// Camera-first check-in: on a phone, + opens the camera. Take the photo, tap the place you're at (the nearest
+// Camera-first check-in (opt-in since Dec 13: Settings → Open the camera with +): on a phone, + opens the camera. Take the photo, tap the place you're at (the nearest
 // places on the map come first, found from where the phone is), then the usual save step opens with the photo
 // already in, so "who sees it" is the next and last tap. Cancel the camera and you get the search-first check-in,
-// as before. On a computer, + goes straight to search. Settings → Check in can turn the camera off on this phone.
+// as before. On a computer, or with the setting off (the default), + goes straight to search.
 import * as S from './store.js';
 import * as M from './model.js';
 import * as MAP from './map.js';

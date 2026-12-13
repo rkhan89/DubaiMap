@@ -10,6 +10,11 @@ export default async function camera(h){
   const text = ()=>h.js(()=>document.querySelector('#screens')?.innerText || '');
   await p.evaluateOnNewDocument(()=>{ Object.defineProperty(navigator, 'webdriver', { get:()=>false }); });
   await h.seed({ mode:'crew' });
+  await step('off by default: + goes to search (with Add from a link) until the camera is turned on in Settings', async ()=>{
+    const P = await h.js(async ()=>{ const P = await import('/prefs.js'); return P.prefs().camera; });
+    if (P !== false) throw new Error('camera on by default');
+    await h.js(async ()=>{ const P = await import('/prefs.js'); P.setPref('camera', true); });
+  });
   // a café with an exact pin; stand 20 m from it
   const v = await h.js(async ()=>{ const S = await import('/store.js'); const v = S.addVenue({ name:'Camera Test Café', zone:'jumeirah', categories:['cafe'], lat:25.2031, lng:55.2502 }); S.flush(); return { id:v.id, lat:v.lat, lng:v.lng }; });
   await h.load(`at=${v.lat + 0.0002},${v.lng},12`);
