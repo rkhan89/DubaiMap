@@ -18,10 +18,19 @@ export default async function camera(h){
   // a café with an exact pin; stand 20 m from it
   const v = await h.js(async ()=>{ const S = await import('/store.js'); const v = S.addVenue({ name:'Camera Test Café', zone:'jumeirah', categories:['cafe'], lat:25.2031, lng:55.2502 }); S.flush(); return { id:v.id, lat:v.lat, lng:v.lng }; });
   await h.load(`at=${v.lat + 0.0002},${v.lng},12`);
+  // the camera opens from the scrapbook and the guide (a real tap is needed for a file input); + never opens it
+  const addTrigger = ()=>h.js(async ()=>{ const { go } = await import('/go.js'); const b = document.createElement('button'); b.id = 'camTrigger'; b.textContent = 'cam';
+    b.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px;z-index:99999'; b.onclick = ()=>go.quickCheckin(); document.body.appendChild(b); });
+  await addTrigger();
   const before = await h.js(async ()=>{ const S = await import('/store.js'); return S.entries({ userId:S.me().id, kind:'visit' }).length; });
 
-  await step('+ opens the camera, not search', async ()=>{
-    const [chooser] = await Promise.all([p.waitForFileChooser({ timeout:4000 }), p.click('#navLog')]);
+  await step('+ opens quick add (search), never the camera, even with the camera setting on', async ()=>{
+    await p.click('#navLog'); await h.sleep(900);
+    if (!(await h.js(()=>!!document.querySelector('#logQ')))) throw new Error('no search');
+    await h.load(`at=${v.lat + 0.0002},${v.lng},12`); await addTrigger();
+  });
+  await step('camera-first check-in opens the camera, not search', async ()=>{
+    const [chooser] = await Promise.all([p.waitForFileChooser({ timeout:4000 }), p.click('#camTrigger')]);
     if (!chooser.isMultiple && !(await h.js(()=>!!document.querySelector('input[type=file][capture]')))) throw new Error('not a camera input');
     await chooser.accept([path.resolve('fixture.jpg')]); await h.sleep(1500);
   });
@@ -46,15 +55,15 @@ export default async function camera(h){
     if (r.n !== before + 1 || r.venue !== 'Camera Test Café' || r.photos !== 1 || r.private) throw new Error(JSON.stringify(r));
   });
   await step('cancel the camera: search-first check-in instead', async ()=>{
-    await h.load(`at=${v.lat},${v.lng},12`);
-    const [chooser] = await Promise.all([p.waitForFileChooser({ timeout:4000 }), p.click('#navLog')]);
+    await h.load(`at=${v.lat},${v.lng},12`); await addTrigger();
+    const [chooser] = await Promise.all([p.waitForFileChooser({ timeout:4000 }), p.click('#camTrigger')]);
     await chooser.cancel(); await h.sleep(1500);
     if (!(await h.js(()=>!!document.querySelector('#logQ')))) throw new Error('no search after cancel');
   });
-  await step('camera off in Settings: + goes straight to search', async ()=>{
+  await step('camera off in Settings: check-in goes straight to search', async ()=>{
     await h.js(async ()=>{ const P = await import('/prefs.js'); P.setPref('camera', false); });
-    await h.load();
-    await p.click('#navLog'); await h.sleep(900);
+    await h.load(); await addTrigger();
+    await p.click('#camTrigger'); await h.sleep(900);
     if (!(await h.js(()=>!!document.querySelector('#logQ')))) throw new Error('no search');
     await h.js(async ()=>{ const P = await import('/prefs.js'); P.setPref('camera', true); });
   });

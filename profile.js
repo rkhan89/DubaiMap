@@ -112,7 +112,7 @@ function settingsScreen(){
           ${row('celebration','Burj Khalifa light shows','7 to 11 pm, every 15 minutes', toggleHTML('sShows', p.shows,'Burj Khalifa light shows'))}
         </div>
         <div class="eyebrow mt24">Check in</div><div class="stack mt8 glist">
-          ${row('photo_camera','Open the camera with +','On a phone, + starts with a photo; cancel it to search instead', toggleHTML('sCamera', p.camera,'Open the camera with +'))}
+          ${row('photo_camera','Camera-first check-in','On a phone, checking in from the scrapbook or the guide starts with a photo. + always opens quick add', toggleHTML('sCamera', p.camera,'Camera-first check-in'))}
         </div>
         <div class="eyebrow mt24">Scrapbook</div><div class="stack mt8 glist">
           ${row('volume_up','Sounds','Paper flips, the stamp, stickers and tape', toggleHTML('sSounds', soundsOn(),'Scrapbook sounds'))}

@@ -465,8 +465,8 @@ window.addEventListener('koko:tabclosed', ()=>{ const r=rootLayer(); navOn(r && 
 $('#nav').addEventListener('click', e=>{
   const b=e.target.closest('button'); if (!b) return;
   haptic(b.id==='navLog' ? 'tap' : 'tick');
-  // + is Check in: adding from a link and the Inbox are on its first step (the camera first only if turned on in Settings)
-  if (b.id==='navLog') return go.quickCheckin ? go.quickCheckin() : go.log({});
+  // + is Check in: always the quick add screen (search, adding from a link, the Inbox); never the camera first
+  if (b.id==='navLog') return go.log({});
   if (b.dataset.tab) toTab(b.dataset.tab);
 });
 
